@@ -35,6 +35,16 @@ def _shown(value: Any, part: Chunk, cfg: Settings) -> Any:
     return value
 
 
+def read_parts(path: Path, cfg: Settings) -> list[Chunk]:
+    return chunks(
+        normalize(
+            extract(path, cfg.max_mb, ocr=cfg.ocr, whisper_model=cfg.whisper_model, lang=cfg.lang)
+        ),
+        cfg.chunk_size,
+        cfg.overlap,
+    )
+
+
 def study(
     path: Path,
     cfg: Settings,
@@ -46,6 +56,7 @@ def study(
     warn: Callable[[str], None] = print,
     model: LLMProvider | None = None,
     offline: bool = False,
+    parts: list[Chunk] | None = None,
 ) -> Study:
     if (
         task not in ("summary", "flashcards", "quiz", "all", "glossary")
@@ -54,13 +65,8 @@ def study(
         or not 1 <= count <= 500
     ):
         raise StudyError("خيارات المهمة غير صالحة / Invalid task options")
-    parts = chunks(
-        normalize(
-            extract(path, cfg.max_mb, ocr=cfg.ocr, whisper_model=cfg.whisper_model, lang=cfg.lang)
-        ),
-        cfg.chunk_size,
-        cfg.overlap,
-    )
+    if parts is None:
+        parts = read_parts(path, cfg)
     engine = None
     if task != "glossary" and not offline and (model is not None or cfg.provider != "mock"):
         engine = Engine(cfg, model or provider(cfg, warn), Cache() if cfg.cache else None, warn)

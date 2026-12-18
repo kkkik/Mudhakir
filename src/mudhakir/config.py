@@ -24,6 +24,7 @@ class Settings(BaseModel):
     lang: Literal["ar", "en", "fr"] = "ar"
     ocr: bool = False
     whisper_model: str = ""
+    embed_model: str = ""
     keep_digits: bool = False
     keep_marks: bool = False
     cache: bool = True

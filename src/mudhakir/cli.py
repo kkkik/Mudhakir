@@ -141,6 +141,45 @@ def run(
         sys.stdout.write(result)
 
 
+@app.command("ask")
+def ask_files(
+    question: str,
+    files: list[Path],
+    limit: int = 3,
+    generate: bool = False,
+    embed_model: str | None = None,
+    fmt: Annotated[str, typer.Option("--format")] = "md",
+    ocr: bool | None = None,
+    lang: str | None = None,
+) -> None:
+    """اسأل عدة ملفات محليًا / Search documents and cite supporting passages."""
+    from mudhakir.tasks.ask import OllamaEmbeddings, Query, ask, library
+
+    cfg = load(embed_model=embed_model, ocr=ocr, lang=lang)
+    if (
+        fmt not in {"md", "json"}
+        or len(files) > 8
+        or not 1 <= limit <= 8
+        or not 0 < len(question.strip()) <= 800
+    ):
+        raise StudyError("تحقق من السؤال والصيغة والحد 1–8 / Check question, format and limit 1–8")
+    if len({p.name for p in files}) != len(files):
+        raise StudyError("اختر أسماء ملفات مختلفة / Use distinct filenames")
+    refs = [p for path in files for p in library(path, cfg)]
+    result = ask(
+        Query(question=question, passages=refs, limit=limit, generate=generate),
+        cfg,
+        embedder=OllamaEmbeddings(cfg, cfg.embed_model) if cfg.embed_model else None,
+        warn=warn,
+    )
+    if fmt == "json":
+        typer.echo(result.model_dump_json(indent=2))
+    else:
+        typer.echo(result.answer)
+        for i, ref in enumerate(result.citations, 1):
+            typer.echo(f"\n[{i}] {ref.file} · {ref.source.label}\n{ref.text}")
+
+
 @app.command()
 def web(port: int = 8765) -> None:
     """واجهة عربية محلية / Start the local web UI."""
