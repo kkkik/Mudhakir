@@ -51,3 +51,21 @@ def test_invalid(suffix, tmp_path):
 def test_processing_does_not_change_spelling():
     assert arabic.process("أولى تجربة") == "أولى تجربة"
     assert arabic.compare("أولى تجربة") == arabic.compare("اولي تجربه")
+
+
+def test_table_preserves_paragraph_order(tmp_path):
+    doc = Document()
+    doc.add_paragraph("قبل الجدول")
+    table = doc.add_table(rows=2, cols=2)
+    for row, values in zip(table.rows, [["البند", "القيمة"], ["الطول", "٢٣"]], strict=True):
+        for cell, value in zip(row.cells, values, strict=True):
+            cell.text = value
+    doc.add_paragraph("بعد الجدول")
+    path = tmp_path / "جدول القياسات.docx"
+    doc.save(path)
+    assert extract(path)[0].text.splitlines() == [
+        "قبل الجدول",
+        "البند | القيمة",
+        "الطول | ٢٣",
+        "بعد الجدول",
+    ]

@@ -45,3 +45,12 @@ def test_errors():
             and "dummy_value_482" not in result.output
             and "/" in result.output
         )
+
+
+def test_arabic_filenames_with_spaces(tmp_path):
+    file = tmp_path / "الوحدة الأولى.txt"
+    file.write_text("التبخر هو تحوّل الماء إلى بخار.")
+    folder = tmp_path / "نتائج المذاكرة"
+    result = CliRunner().invoke(app, ["summarize", str(file), "--out", str(folder), "--offline"])
+    assert result.exit_code == 0
+    assert "التبخر" in (folder / "الوحدة الأولى.summarize.md").read_text()

@@ -90,3 +90,11 @@ def test_invalid_document_not_echoed():
     )
     engine.run(chunks([Page(1, "نص")])[0], "test", "---\nversion: 1\n---\nتعليمات", {}, Result)
     assert all("sensitivePrivateValue" not in p for p in engine.llm.calls)
+
+
+def test_heading_colons_stop_overlap():
+    pages = [Page(1, "العناصر:\nواحد اثنان ثلاثة أربعة خمسة ستة\nالقوى:\nجاذبية احتكاك")]
+    parts = chunks(pages, 5, 2)
+    assert parts[-1].heading == "القوى"
+    assert parts[-1].original == "جاذبية احتكاك"
+    assert parts[-2].original == "أربعة خمسة ستة"
