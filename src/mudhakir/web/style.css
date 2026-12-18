@@ -1009,3 +1009,84 @@ dialog::backdrop {
 #closeSetup {
   font-size: 22px;
 }
+
+#filterBox {
+  margin-top: 15px;
+  gap: 10px;
+}
+#filterBox input {
+  background: var(--soft);
+  padding: 7px 11px;
+}
+#saved {
+  white-space: nowrap;
+  font-size: 13px;
+  padding-inline: 9px;
+}
+.pin,
+#saved {
+  color: var(--muted);
+}
+.pin {
+  padding: 6px;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.pin svg,
+#saved svg {
+  width: 17px;
+  height: 17px;
+}
+.pin[aria-pressed='true'],
+#saved[aria-pressed='true'] {
+  background: var(--lav);
+  color: var(--purple);
+}
+.pin[aria-pressed='true'] svg,
+#saved[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.cardStatus {
+  flex-wrap: wrap;
+  margin-top: 16px;
+  color: var(--muted);
+}
+.master {
+  color: var(--purple);
+  background: var(--lav);
+}
+.master[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--green);
+}
+.retry {
+  margin: 8px;
+  background: var(--lav);
+  color: var(--purple);
+}
+.more {
+  display: block;
+  margin: 12px auto;
+}
+@media (max-width: 500px) {
+  article {
+    gap: 7px;
+  }
+  #saved {
+    gap: 4px;
+    padding: 6px;
+    font-size: 12px;
+  }
+  .pin {
+    padding-inline: 2px;
+  }
+}
+@media print {
+  #filterBox,
+  .pin,
+  .master,
+  .retry,
+  .more {
+    display: none;
+  }
+}

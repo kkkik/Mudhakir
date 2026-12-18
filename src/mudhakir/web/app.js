@@ -1,4 +1,4 @@
-import { anki, offline, readFile, search } from './study.js';
+import { anki, key, offline, readFile, search } from './study.js';
 const $ = (id) => document.getElementById(id);
 const buttons = (attribute) => Array.from(document.querySelectorAll('button[data-' + attribute + ']'));
 const local = document.documentElement.dataset.mode === 'local';
@@ -52,6 +52,23 @@ function idleText() {
 let asking = false, sample = true, style = 'medium', tab = 'summary', revision = 0;
 let files = [], results, answer, sources = [];
 let slide = 0, flipped = false, step = 0, chosen = [];
+const saved = new Map();
+const learned = new Set();
+let retry;
+let savedOnly = false;
+let visibleRows = 40;
+const byChunk = new Map();
+function clearFilter() {
+    savedOnly = false;
+    field('filter').value = '';
+    visibleRows = 40;
+}
+function refreshSaved() {
+    $('saveNotes').hidden = !saved.size;
+    $('savedCount').textContent = 'المحفوظة' + (saved.size ? ' (' + saved.size + ')' : '');
+    $('saved').setAttribute('aria-pressed', String(savedOnly));
+    $('saved').disabled = !saved.size;
+}
 let demo = '', toastTimer = 0;
 function el(name, value, cls) {
     const element = document.createElement(name);
@@ -93,6 +110,13 @@ function reset() {
     revision++;
     results = answer = undefined;
     sources = [];
+    byChunk.clear();
+    saved.clear();
+    learned.clear();
+    retry = undefined;
+    clearFilter();
+    refreshSaved();
+    $('filterBox').hidden = true;
     runButton.disabled = false;
     $('action').textContent = idleText();
     $('error').hidden = $('notes').hidden = $('exports').hidden = true;
@@ -165,7 +189,9 @@ function refLabel(s) {
     return (s.page ? 'ص ' + s.page + ' · ' : '') + 'المقطع ' + Number(s.chunk.slice(1));
 }
 function reference(s, file) {
-    const passage = sources.find((x) => x.source.chunk === s.chunk && (!file || x.file === file));
+    const passage = file
+        ? sources.find((x) => x.source.chunk === s.chunk && x.file === file)
+        : byChunk.get(s.chunk);
     const ref = button(refLabel(s), () => {
         if (!passage)
             return;
@@ -194,7 +220,29 @@ function drawCards(data) {
         root.querySelector('button')?.focus();
     }, flipped ? 'cardFace flipped' : 'cardFace');
     face.append(el('small', flipped ? 'الإجابة' : 'السؤال'), el('span', flipped ? card.answer : card.question), el('small', 'اضغط لقلب البطاقة'));
-    root.append(face, reference(card.source));
+    const grade = button(learned.has(slide) ? '✓ أتقنتها' : 'وضع علامة إتقان', () => {
+        if (learned.has(slide))
+            learned.delete(slide);
+        else
+            learned.add(slide);
+        draw();
+    }, 'master');
+    grade.setAttribute('aria-pressed', String(learned.has(slide)));
+    const status = el('div', undefined, 'line cardStatus');
+    status.append(grade, el('small', 'أتقنت ' + learned.size + ' من ' + list.length));
+    if (learned.size > 0 && learned.size < list.length)
+        status.append(button('غير المتقنة', () => {
+            for (let offset = 1; offset <= list.length; offset++) {
+                const next = (slide + offset) % list.length;
+                if (!learned.has(next)) {
+                    slide = next;
+                    flipped = false;
+                    draw();
+                    return;
+                }
+            }
+        }, 'link'));
+    root.append(face, reference(card.source), status);
     nav(slide, list.length, (n) => {
         slide = n;
         flipped = false;
@@ -202,9 +250,11 @@ function drawCards(data) {
     });
 }
 function drawQuiz(data) {
-    const list = data.study.quiz, item = list[step];
+    const list = retry ?? data.study.quiz, item = list[step];
     if (!item)
         return;
+    if (retry)
+        root.append(el('small', 'جولة تصحيح الأخطاء', 'muted'));
     const result = chosen.filter((n, i) => list[i]?.correct === n).length;
     const done = chosen.length === list.length;
     const progress = el('progress');
@@ -240,13 +290,23 @@ function drawQuiz(data) {
     });
     if (done)
         root.append(button('إعادة الاختبار', () => {
+            retry = undefined;
             chosen = [];
             step = 0;
             draw();
         }, 'secondary'));
+    if (done && result < list.length) {
+        root.append(button('تدرّب على الأخطاء (' + (list.length - result) + ')', () => {
+            retry = list.filter((item, i) => item.correct !== chosen[i]);
+            chosen = [];
+            step = 0;
+            draw();
+        }, 'retry'));
+    }
 }
 function draw() {
     root.replaceChildren();
+    $('filterBox').hidden = true;
     if (answer) {
         $('heading').textContent = answer.generated
             ? cloud()
@@ -281,7 +341,20 @@ function draw() {
     else {
         let heading = '';
         const list = tab === 'summary' ? doc.summary : doc.glossary;
+        $('filterBox').hidden = !list.length;
+        const term = key(field('filter').value);
+        refreshSaved();
+        let matches = 0;
         list.forEach((item, i) => {
+            const id = tab + ':' + i;
+            const value = 'definition' in item ? item.term + ' — ' + item.definition : item.text;
+            if (savedOnly && !saved.has(id))
+                return;
+            if (term && !key([value, item.source.heading, refLabel(item.source)].join(' ')).includes(term))
+                return;
+            matches++;
+            if (matches > visibleRows)
+                return;
             if (tab === 'summary' && style === 'detailed' && heading !== item.source.heading) {
                 heading = item.source.heading;
                 if (heading)
@@ -293,9 +366,34 @@ function draw() {
             else
                 body.append(el('p', item.text));
             body.append(reference(item.source));
-            article.append(el('span', String(i + 1), 'index'), body);
+            const pin = button('', () => {
+                if (saved.has(id))
+                    saved.delete(id);
+                else
+                    saved.set(id, value + ' [' + refLabel(item.source) + ']');
+                if (!saved.size)
+                    savedOnly = false;
+                if (savedOnly || !saved.size)
+                    draw();
+                else {
+                    refreshSaved();
+                    pin.setAttribute('aria-pressed', String(saved.has(id)));
+                }
+            }, 'pin');
+            pin.innerHTML = '<svg aria-hidden="true"><use href="#bookmark"/></svg>';
+            pin.setAttribute('aria-label', 'حفظ النقطة ' + (i + 1));
+            pin.title = 'حفظ في هذه الجلسة';
+            pin.setAttribute('aria-pressed', String(saved.has(id)));
+            article.append(el('span', String(i + 1), 'index'), body, pin);
             root.append(article);
         });
+        if (matches > visibleRows)
+            root.append(button('عرض المزيد · المتبقي ' + (matches - visibleRows), () => {
+                visibleRows += 40;
+                draw();
+            }, 'secondary more'));
+        if (!matches && (term || savedOnly))
+            root.append(el('p', savedOnly ? 'لا توجد نقاط محفوظة مطابقة في هذا القسم.' : 'لم نجد نتيجة مطابقة.', 'empty'));
     }
     if (!root.children.length)
         root.append(el('p', 'لا تتوفر مادة كافية لهذا القسم. جرّب نصًا أطول يحتوي تعريفات واضحة.', 'empty'));
@@ -404,6 +502,9 @@ async function run(automatic = false) {
         if (ticket !== revision)
             return;
         sources = parts;
+        if (!asking)
+            for (const p of parts)
+                byChunk.set(p.source.chunk, p);
         results = bundle;
         answer = result;
         tab = 'summary';
@@ -467,13 +568,18 @@ function save(format) {
         window.print();
         return;
     }
-    const value = format === 'csv' && results
-        ? anki(results.study)
-        : format === 'json'
-            ? JSON.stringify(results?.study ?? answer, null, 2)
-            : report();
+    const value = format === 'saved'
+        ? ['# ' + $('lesson').textContent, ...saved.values()]
+            .join('\n\n')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+        : format === 'csv' && results
+            ? anki(results.study)
+            : format === 'json'
+                ? JSON.stringify(results?.study ?? answer, null, 2)
+                : report();
     const a = el('a');
-    a.download = 'mudhakir.' + format;
+    a.download = format === 'saved' ? 'mudhakir-notes.md' : 'mudhakir.' + format;
     a.href = URL.createObjectURL(new Blob([value], { type: 'application/octet-stream' }));
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
@@ -498,6 +604,27 @@ function restore() {
     setStyle('medium');
     void run(true);
 }
+$('filter').oninput = () => {
+    visibleRows = 40;
+    draw();
+};
+$('saved').onclick = () => {
+    savedOnly = !savedOnly;
+    visibleRows = 40;
+    draw();
+};
+window.addEventListener('beforeprint', () => {
+    if (results) {
+        visibleRows = Infinity;
+        draw();
+    }
+});
+window.addEventListener('afterprint', () => {
+    if (results) {
+        visibleRows = 40;
+        draw();
+    }
+});
 $('run').onclick = () => void run();
 $('open').onclick = () => fileInput.click();
 fileInput.onchange = () => {
@@ -579,6 +706,7 @@ for (const b of buttons('style'))
 for (const b of buttons('kind'))
     b.onclick = () => {
         if (results) {
+            clearFilter();
             tab = b.dataset.kind;
             draw();
         }
