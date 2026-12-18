@@ -1,5 +1,5 @@
 <!doctype html>
-<html dir="rtl" lang="ar" data-mode="static">
+<html dir="rtl" lang="ar" data-mode="static" data-groq="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,7 +35,7 @@
 <button id="ask" aria-pressed="false"><svg><use href="#chat"/></svg>اسأل مصادرك</button>
 </nav>
 <div class="tools">
-<div class="privacy"><svg><use href="#shield"/></svg><span>معالجة محلية</span></div>
+<div class="privacy"><svg><use href="#shield"/></svg><span id="privacy">معالجة محلية</span></div>
 <button id="theme" class="square" aria-label="تبديل الوضع الداكن" aria-pressed="false"><svg><use href="#moon"/></svg></button>
 </div>
 </div></header>
@@ -53,6 +53,11 @@
 <small dir="ltr" id="types">PDF · DOCX · TXT · MD</small></button>
 <input type="file" hidden id="file" accept=".pdf,.docx,.txt,.md"></div>
 <div id="files"></div>
+<div id="pageSettings" class="field" hidden>
+<label for="pages">صفحات الكتاب</label>
+<input class="control" dir="ltr" type="text" id="pages" placeholder="1-25, 48, 60-" maxlength="200">
+<small>اترك الحقل فارغًا لقراءة كل الصفحات.</small>
+</div>
 <div id="paste">
 <div class="line"><label for="text">أو الصق نصًا</label><button id="clear" class="link">مسح</button></div>
 <textarea id="text" dir="auto" placeholder="اكتب ملاحظاتك أو الصق النص هنا…" spellcheck="false"></textarea>
@@ -61,14 +66,57 @@
 <fieldset><legend>طول الملخّص</legend>
 <div class="segments"><button data-style="short">قصير</button><button data-style="medium" aria-pressed="true">متوسط</button><button data-style="detailed">مفصّل</button></div>
 </fieldset>
-<div class="line quantity"><label for="count">عدد البطاقات والأسئلة</label>
+<div class="line quantity" id="quantity"><label for="count">عدد البطاقات والأسئلة</label>
 <div class="counter" dir="ltr"><button id="minus" aria-label="إنقاص العدد">−</button><input type="number" min="1" max="500" id="count" value="4"><button id="plus" aria-label="زيادة العدد">+</button></div>
 </div>
 </div>
 <div id="queryBox" hidden><label for="query">سؤالك</label><textarea id="query" maxlength="800" dir="auto" placeholder="مثلًا، ما الفرق بين التبخر والتكاثف؟"></textarea></div>
+<details id="reading">
+<summary>خيارات المراجعة</summary>
+<div class="field">
+<label for="scope">تغطية الملخّص</label>
+<select class="control" id="scope">
+<option value="">تلقائية حسب طول الملخّص</option>
+<option value="6">حتى 6 نقاط</option><option value="20">حتى 20 نقطة</option>
+<option value="50">حتى 50 نقطة</option>
+<option value="0">كل المقاطع دون سقف للنقاط</option>
+</select>
+<small id="scopeNote">يختار التطبيق مقاطع موزّعة على الكتاب عند تجاوز الحدّ.</small>
+</div>
+<div class="field"><label for="focus">ركّز على موضوع</label>
+<input class="control" id="focus" type="text" maxlength="160" placeholder="مثلاً التبخّر أو التكاثف">
+<small>نحتفظ بالمقاطع التي تتضمّن إحدى الكلمات.</small></div>
+<label class="check"><input type="checkbox" id="only"> إعداد الملخّص فقط</label>
+</details>
 <div id="localControls" hidden>
-<label><input id="model" type="checkbox"> استخدام النموذج المحلي</label>
-<label><input id="ocr" type="checkbox"> قراءة الصفحات المصوّرة (OCR)</label>
+<div class="field">
+<label for="provider">طريقة المعالجة</label>
+<select class="control" id="provider">
+<option value="offline">استخراج محلي دون نموذج</option>
+<option value="local">النموذج المحلي</option>
+<option value="groq">Groq AI · عبر الإنترنت</option>
+</select>
+</div>
+<div class="field" id="difficultyBox" hidden>
+<label for="difficulty">صعوبة الاختبار</label>
+<select class="control" id="difficulty"><option value="easy">سهلة</option><option value="medium" selected>متوسطة</option><option value="hard">صعبة</option></select>
+</div>
+<label id="ocrLabel" class="check" hidden><input id="ocr" type="checkbox"> قراءة الصفحات المصوّرة (OCR)</label>
+<div id="cloud" hidden>
+<div class="line"><b dir="ltr">Groq AI</b><button class="link" id="how">إعداد المفتاح</button></div>
+<div id="cloudOff" role="status">المفتاح غير مضبوط. أضف <bdi>GROQ_API_KEY</bdi> ثم أعد تشغيل الخادم.</div>
+<div id="cloudOn" hidden>
+<div class="field"><label for="groqModel">معرّف النموذج على Groq</label>
+<input type="text" class="control" dir="ltr" id="groqModel" autocomplete="off" placeholder="openai/gpt-oss-20b" maxlength="128"></div>
+<p id="cloudMessage"></p>
+<label class="check"><input id="consent" type="checkbox" autocomplete="off"> أوافق على إرسال النص لهذه العملية فقط</label>
+</div>
+</div>
+</div>
+<button id="groqHelp" class="link">كيف أستخدم Groq AI؟</button>
+<div id="loading" role="status" hidden>
+<div class="line"><span id="status">جارٍ التحضير…</span><button id="cancel" class="link" hidden>إلغاء</button></div>
+<progress id="progress" aria-label="تقدّم القراءة"></progress>
 </div>
 <button id="run" class="primary"><svg><use href="#spark"/></svg><span id="action">إعداد المراجعة</span></button>
 <div role="alert" id="error" hidden></div>
@@ -100,5 +148,11 @@
 <footer><span id="footnote">تُعالج الملفات داخل المتصفح دون رفعها إلى خادم.</span><a href="https://github.com/kkkik/Mudhakir" target="_blank" rel="noopener noreferrer">GitHub</a></footer>
 </main>
 <dialog id="sourceDialog"><div class="line"><h3 id="origin"></h3><button id="close" aria-label="إغلاق">×</button></div><p id="quote" dir="auto"></p></dialog>
+<dialog id="setup"><div class="line"><h3>ربط Groq AI</h3><button id="closeSetup" aria-label="إغلاق الإعدادات">×</button></div>
+<p>تعمل نماذج Groq عبر الإنترنت. تحتاج إلى نسخة Python المحلية كي يبقى مفتاحك خارج المتصفح.</p>
+<ol><li>ثبّت <a href="https://github.com/kkkik/Mudhakir#readme" target="_blank" rel="noopener noreferrer">نسخة Python</a> ثم أنشئ مفتاحًا في <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">لوحة Groq</a>.</li>
+<li>اضبط متغيّر البيئة <bdi>GROQ_API_KEY</bdi> في الطرفية التي ستشغّل منها <bdi>mudhakir web</bdi>. لا تلصق المفتاح هنا.</li>
+<li>افتح الواجهة المحلية واختر Groq من «طريقة المعالجة». راجع المادة قبل الموافقة على إرسالها.</li></ol>
+<a href="https://github.com/kkkik/Mudhakir/blob/main/docs/groq.md" target="_blank" rel="noopener noreferrer">أوامر الإعداد على Windows وmacOS وLinux</a></dialog>
 <div id="toast" hidden role="status"></div>
 </body></html>

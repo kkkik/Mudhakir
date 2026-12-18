@@ -892,3 +892,120 @@ dialog::backdrop {
     background: white;
   }
 }
+
+/* Document scope and explicit provider controls */
+#reading {
+  margin-top: 14px;
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+}
+#reading summary {
+  cursor: pointer;
+  color: var(--purple);
+  font-size: 14px;
+  font-weight: 600;
+}
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  margin-top: 12px;
+  width: 100%;
+}
+.field small,
+#loading,
+#cloudMessage,
+#cloudOff {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.control {
+  width: 100%;
+  font:
+    14px/1.65 Plex,
+    Arial,
+    sans-serif;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+#localControls {
+  display: block;
+  margin-top: 0;
+}
+#localControls .field label {
+  font-weight: 600;
+  color: var(--ink);
+}
+.check,
+#localControls label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 400;
+  cursor: pointer;
+  margin: 12px 0 4px;
+  color: var(--ink);
+}
+.check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+#groqHelp {
+  margin-top: 7px;
+  color: var(--muted);
+  padding-inline: 0;
+}
+#cloud {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--peach);
+  margin-top: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#cloudOff,
+#cloudMessage {
+  margin-top: 8px;
+  color: var(--ink);
+}
+#cloud b,
+#cloud .link,
+.privacy.remote {
+  color: var(--bad);
+}
+#loading {
+  margin-top: 14px;
+}
+#loading progress {
+  width: 100%;
+  height: 7px;
+  display: block;
+  margin-top: 8px;
+}
+#setup {
+  max-height: 90dvh;
+  overflow: auto;
+  font-size: 15px;
+}
+#setup p {
+  margin-top: 12px;
+}
+#setup li {
+  margin-bottom: 8px;
+}
+#setup ol {
+  padding-inline-start: 20px;
+}
+#setup a {
+  color: var(--purple);
+  text-decoration: underline;
+}
+#closeSetup {
+  font-size: 22px;
+}

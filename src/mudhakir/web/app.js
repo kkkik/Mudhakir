@@ -6,7 +6,49 @@ const text = $('text'), query = $('query');
 const count = $('count'), fileInput = $('file');
 const root = $('content'), dialog = $('sourceDialog');
 const runButton = $('run');
-const mode = () => $('model').checked && local;
+const field = (id) => $(id);
+const select = (id) => $(id);
+const setup = $('setup');
+const method = () => (local ? select('provider').value : 'offline');
+const cloud = () => method() === 'groq';
+const ready = local && document.documentElement.dataset.groq === 'ready';
+const summaryOnly = () => !asking && field('only').checked;
+let pending;
+function controls() {
+    const hasPDF = files.some((f) => /\.pdf$/i.test(f.name));
+    $('pageSettings').hidden = !(files.length === 1 && hasPDF);
+    $('ocrLabel').hidden = !hasPDF;
+    $('reading').hidden = asking;
+    $('quantity').hidden = summaryOnly();
+    $('tabs').hidden = asking || summaryOnly();
+    $('difficultyBox').hidden = asking || method() === 'offline' || summaryOnly();
+    $('cloud').hidden = !cloud();
+    $('cloudOn').hidden = !ready;
+    $('cloudOff').hidden = ready;
+    $('privacy').textContent = cloud() ? 'Groq · سحابي' : 'معالجة محلية';
+    $('privacy').parentElement?.classList.toggle('remote', cloud());
+    $('footnote').textContent = cloud()
+        ? 'تُرسل المقاطع المختارة إلى Groq عند الموافقة. لا يُرسل ملفك الأصلي.'
+        : local
+            ? 'تُعالج الملفات في الخادم المحلي على جهازك وتُحذف نسخها المؤقتة.'
+            : 'تُعالج الملفات داخل المتصفح دون رفعها إلى خادم.';
+    const scope = select('scope').value;
+    const limit = Number(scope || { short: 4, medium: 12, detailed: 60 }[style]);
+    $('scopeNote').textContent = limit
+        ? 'حتى ' + limit + ' نقطة. تُختار مقاطع موزّعة على الكتاب إن تجاوز عددها الحدّ.'
+        : 'تُعالَج جميع المقاطع بالتسلسل. قد تستغرق الكتب الكبيرة وقتًا أطول.';
+    const calls = limit + (summaryOnly() ? 0 : 2 * Number(count.value));
+    $('cloudMessage').textContent =
+        (asking
+            ? 'سيُرسل سؤالك وأقرب ثلاثة مقاطع إلى Groq.'
+            : limit
+                ? 'ستُرسل المقاطع المختارة إلى Groq في ما يصل إلى ' + calls + ' طلبًا قبل إعادة المحاولات.'
+                : 'ستُرسل كل المقاطع المطابقة إلى Groq. قد يُنشئ الكتاب مئات الطلبات.') +
+            ' قد تُحتسب تكلفة. تجنّب المواد الحساسة.';
+}
+function idleText() {
+    return asking ? 'البحث عن الإجابة' : summaryOnly() ? 'إعداد الملخّص' : 'إعداد المراجعة';
+}
 let asking = false, sample = true, style = 'medium', tab = 'summary', revision = 0;
 let files = [], results, answer, sources = [];
 let slide = 0, flipped = false, step = 0, chosen = [];
@@ -43,11 +85,16 @@ function setStyle(value) {
         b.setAttribute('aria-pressed', String(b.dataset.style === style));
 }
 function reset() {
+    pending?.abort();
+    pending = undefined;
+    $('loading').hidden = true;
+    field('consent').checked = false;
+    controls();
     revision++;
     results = answer = undefined;
     sources = [];
     runButton.disabled = false;
-    $('action').textContent = asking ? 'البحث عن الإجابة' : 'إعداد المراجعة';
+    $('action').textContent = idleText();
     $('error').hidden = $('notes').hidden = $('exports').hidden = true;
     $('mode').textContent = asking ? 'مراجع متعددة' : 'مادة جديدة';
     $('lesson').textContent = asking ? 'اسأل مصادرك' : 'مراجعة جديدة';
@@ -57,6 +104,8 @@ function reset() {
     closeMenu();
 }
 function fileList() {
+    field('pages').value = '';
+    controls();
     const box = $('files');
     box.replaceChildren();
     files.forEach((f, i) => {
@@ -82,8 +131,8 @@ function addFiles(newFiles) {
         return showError(new Error('تجاوزت عدد الملفات المسموح / Too many files'));
     if (new Set(all.map((f) => f.name)).size !== all.length)
         return showError(new Error('استخدم أسماء ملفات مختلفة / Duplicate filename'));
-    if (!local && all.some((f) => f.size > 25 * 1024 ** 2))
-        return showError(new Error('الحد لكل ملف 25 ميبيبايت / File too large'));
+    if (!local && all.some((f) => f.size > (/\.pdf$/i.test(f.name) ? 200 : 25) * 1024 ** 2))
+        return showError(new Error('الحد 200 ميبيبايت لملف PDF و25 لبقية الصيغ / File too large'));
     files = all;
     sample = false;
     reset();
@@ -199,7 +248,11 @@ function drawQuiz(data) {
 function draw() {
     root.replaceChildren();
     if (answer) {
-        $('heading').textContent = answer.generated ? 'إجابة النموذج المحلي' : 'مقتطفات من المصادر';
+        $('heading').textContent = answer.generated
+            ? cloud()
+                ? 'إجابة Groq'
+                : 'إجابة النموذج المحلي'
+            : 'مقتطفات من المصادر';
         if (answer.generated || !answer.citations.length)
             root.append(el('p', answer.answer, 'answer'));
         answer.citations.forEach((hit, i) => {
@@ -263,15 +316,33 @@ function amount(n, one, two, few) {
     return n + ' ' + (n >= 3 && n <= 10 ? few : one);
 }
 async function run(automatic = false) {
+    const send = cloud();
+    if (send && (!ready || !field('consent').checked || automatic))
+        return showError(new Error('اضبط المفتاح وأكّد موافقتك أولاً / Groq consent and key required'));
+    const remote = send
+        ? { groq: '1', consent: '1', groq_model: field('groqModel').value.trim() }
+        : { groq: '0', consent: '0', groq_model: '' };
     reset();
     const ticket = revision;
     const input = files.length
         ? files
         : [new File([text.value.trim()], sample ? 'دورة الماء.md' : 'ملاحظاتي.md', { type: 'text/plain' })];
     const askText = query.value.trim();
-    if (!input[0].size || (!asking && (!count.value || !count.checkValidity())) || (asking && !askText)) {
+    if (!input[0].size ||
+        (!asking && !summaryOnly() && (!count.value || !count.checkValidity())) ||
+        (asking && !askText)) {
         return showError(new Error('أضف المادة وتحقق من الحقول المطلوبة / Check input'));
     }
+    const pages = $('pageSettings').hidden ? '' : field('pages').value.trim();
+    const focus = asking ? '' : field('focus').value.trim();
+    const scope = select('scope').value;
+    const reading = new AbortController();
+    pending = reading;
+    const meter = $('progress');
+    meter.removeAttribute('value');
+    $('loading').hidden = false;
+    $('status').textContent = send ? 'جارٍ تجهيز المقاطع لـ Groq…' : 'جارٍ قراءة المادة…';
+    $('cancel').hidden = local;
     runButton.disabled = true;
     $('action').textContent = 'جارٍ التحضير…';
     try {
@@ -284,28 +355,52 @@ async function run(automatic = false) {
                     style,
                     count: count.value,
                     read: asking ? '1' : '0',
-                    model: mode() ? '1' : '0',
+                    model: method() === 'local' ? '1' : '0',
+                    pages,
+                    focus,
+                    points: scope,
+                    summary: summaryOnly() ? '1' : '0',
+                    difficulty: select('difficulty').value,
+                    ...(!asking ? remote : {}),
                     ocr: $('ocr').checked ? '1' : '0',
                 });
                 const data = await post('./study?' + params, item);
                 for (const passage of data.passages)
                     passage.file = item.name;
-                parts.push(...data.passages);
+                for (const p of data.passages)
+                    parts.push(p);
                 if (!asking)
                     bundle = data;
             }
-            else
-                parts.push(...(await readFile(item)));
+            else {
+                const loaded = await readFile(item, {
+                    pages,
+                    signal: reading.signal,
+                    progress: (n, total) => {
+                        if (ticket !== revision)
+                            return;
+                        meter.max = total;
+                        meter.value = n;
+                        $('status').textContent = 'قراءة الصفحات ' + n + ' من ' + total;
+                    },
+                });
+                for (const p of loaded)
+                    parts.push(p);
+            }
             if (ticket !== revision)
                 return;
         }
         if (asking) {
             result = local
-                ? await post('./ask', JSON.stringify({ question: askText, passages: parts, generate: mode() }))
+                ? await post('./ask?' + new URLSearchParams(remote), JSON.stringify({ question: askText, passages: parts, generate: method() !== 'offline' }))
                 : search(askText, parts);
         }
         else if (!local)
-            bundle = offline(parts, style, Number(count.value));
+            bundle = offline(parts, style, Number(count.value), {
+                summaryOnly: summaryOnly(),
+                focus,
+                points: scope === '' ? undefined : Number(scope),
+            });
         if (ticket !== revision)
             return;
         sources = parts;
@@ -320,13 +415,15 @@ async function run(automatic = false) {
             ? askText
             : parts[0].source.heading || input[0].name.replace(/\.[^.]+$/, '');
         $('lesson').title = $('lesson').textContent ?? '';
-        const total = amount(parts.length, 'مقطع', 'مقطعان', 'مقاطع');
+        const total = amount(bundle?.total ?? parts.length, 'مقطع', 'مقطعان', 'مقاطع');
         $('stats').textContent = (bundle
-            ? [
-                total,
-                amount(bundle.study.flashcards.length, 'بطاقة', 'بطاقتان', 'بطاقات'),
-                amount(bundle.study.quiz.length, 'سؤال', 'سؤالان', 'أسئلة'),
-            ]
+            ? summaryOnly()
+                ? [total, amount(bundle.study.summary.length, 'نقطة', 'نقطتان', 'نقاط')]
+                : [
+                    total,
+                    amount(bundle.study.flashcards.length, 'بطاقة', 'بطاقتان', 'بطاقات'),
+                    amount(bundle.study.quiz.length, 'سؤال', 'سؤالان', 'أسئلة'),
+                ]
             : [amount(input.length, 'ملف', 'ملفان', 'ملفات'), total]).join('  ·  ');
         $('exports').hidden = false;
         buttons('save').find((b) => b.dataset.save === 'csv').hidden = !bundle?.study.flashcards.length;
@@ -342,8 +439,10 @@ async function run(automatic = false) {
     }
     finally {
         if (ticket === revision) {
+            pending = undefined;
+            $('loading').hidden = true;
             runButton.disabled = false;
-            $('action').textContent = asking ? 'البحث عن الإجابة' : 'إعداد المراجعة';
+            $('action').textContent = idleText();
         }
     }
 }
@@ -390,7 +489,11 @@ function restore() {
     query.value = 'ما هو التبخر؟';
     fileList();
     count.value = '4';
-    $('model').checked = false;
+    select('provider').value = 'offline';
+    field('only').checked = false;
+    field('focus').value = '';
+    select('scope').value = '';
+    select('difficulty').value = 'medium';
     $('ocr').checked = false;
     setStyle('medium');
     void run(true);
@@ -446,8 +549,28 @@ $('plus').onclick = () => {
     count.stepUp();
     reset();
 };
-for (const id of ['ocr', 'model', 'count'])
+for (const id of [
+    'ocr',
+    'provider',
+    'count',
+    'focus',
+    'pages',
+    'only',
+    'scope',
+    'difficulty',
+    'groqModel',
+])
     $(id).oninput = reset;
+$('cancel').onclick = () => {
+    reset();
+    toast('أُلغيت القراءة');
+};
+$('how').onclick = $('groqHelp').onclick = () => setup.showModal();
+$('closeSetup').onclick = () => setup.close();
+field('consent').onchange = () => {
+    $('error').hidden = true;
+};
+$('groqHelp').hidden = local;
 for (const b of buttons('style'))
     b.onclick = () => {
         setStyle(b.dataset.style);
