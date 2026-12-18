@@ -21,7 +21,7 @@ const split = (s) => s
     .map((s) => s.trim())
     .filter(Boolean);
 const label = (s) => (s.page ? 'p.' + s.page + ' · ' : '') + s.chunk;
-export function passages(name, pages, pdf = false) {
+export function passages(name, pages, pdf = false, numbers) {
     const rows = pages.map((page) => clean(page)
         .split(/\r?\n/)
         .map((x) => x.trim())
@@ -54,7 +54,7 @@ export function passages(name, pages, pdf = false) {
                 const chunk = 'c' + String(result.length + 1).padStart(4, '0');
                 result.push({
                     file: name,
-                    source: { chunk, heading, page: pdf ? index + 1 : null },
+                    source: { chunk, heading, page: pdf ? (numbers?.[index] ?? index + 1) : null },
                     text: words.slice(i, i + 450).join(' '),
                 });
                 if (i + 450 >= words.length)
@@ -75,7 +75,7 @@ export function passages(name, pages, pdf = false) {
         }
         flush();
     });
-    if (!result.length)
+    if (!result.length && !numbers)
         throw error('لا يوجد نص قابل للقراءة. للصفحات المصورة استخدم OCR في نسخة Python. / No readable text.');
     return result;
 }
@@ -101,30 +101,103 @@ export function pageText(items) {
     flush();
     return lines.join('\n');
 }
-async function pdfPages(bytes) {
+export function selectedPages(spec, total) {
+    if (!spec.trim())
+        spec = '1-';
+    const pages = new Set();
+    for (const token of spec.replaceAll('،', ',').split(',')) {
+        const match = token
+            .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) % 16))
+            .trim()
+            .match(/^(\d{1,8})(?:\s*[-–]\s*(\d{0,8}))?$/);
+        const first = Number(match?.[1]);
+        const last = match?.[2] === undefined ? first : Number(match[2] || total);
+        if (!match || first < 1 || last < first || last > total)
+            throw error('تحقق من نطاق الصفحات بين 1 و' + total + ' / Invalid page range');
+        for (let n = first; n <= last; n++) {
+            pages.add(n);
+            if (pages.size > 3000)
+                throw error('اختر حتى 3000 صفحة في كل مرة / Select up to 3000 pages');
+        }
+    }
+    return [...pages].sort((a, b) => a - b);
+}
+async function pdfPages(file, options) {
     const modulePath = './pdf.mjs';
     const pdf = await import(modulePath);
     pdf.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.mjs', import.meta.url).href;
+    const block = 256 * 1024;
+    const bytes = async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer());
+    const range = new pdf.PDFDataRangeTransport(file.size, await bytes(0, block));
+    const { signal } = options;
+    signal?.throwIfAborted();
+    let stopped = false;
+    range.abort = () => {
+        stopped = true;
+    };
+    range.requestDataRange = (a, b) => {
+        void bytes(a, b)
+            .then((data) => {
+            if (!stopped)
+                range.onDataRange(a, data);
+        })
+            .catch(() => void task.destroy());
+    };
     const task = pdf.getDocument({
-        data: bytes,
+        range,
+        rangeChunkSize: block,
+        disableAutoFetch: true,
+        disableStream: true,
         isEvalSupported: false,
         useWasm: false,
         disableFontFace: true,
     });
+    const abort = () => {
+        void task.destroy();
+    };
+    signal?.addEventListener('abort', abort, { once: true });
     try {
         const doc = await task.promise;
-        if (doc.numPages > 500)
-            throw error('يتجاوز الملف 500 صفحة / Too many pages');
-        const pages = [];
-        for (let i = 1; i <= doc.numPages; i++) {
-            const page = await doc.getPage(i);
-            const content = await page.getTextContent({ disableNormalization: true });
-            pages.push(pageText(content.items.filter((item) => 'str' in item)));
-            page.cleanup();
+        const indices = selectedPages(options.pages ?? '', doc.numPages);
+        const parts = [];
+        let lines = [], numbers = [], chars = 0;
+        const flush = () => {
+            if (!numbers.length)
+                return;
+            const rows = passages(file.name, lines, true, numbers);
+            for (const p of rows) {
+                p.source.chunk = 'c' + String(parts.length + 1).padStart(4, '0');
+                parts.push(p);
+            }
+            lines = [];
+            numbers = [];
+        };
+        for (const [i, number] of indices.entries()) {
+            signal?.throwIfAborted();
+            if (numbers.length && (numbers.length === 32 || numbers.at(-1) + 1 !== number))
+                flush();
+            const page = await doc.getPage(number);
+            try {
+                const content = await page.getTextContent({ disableNormalization: true });
+                const text = pageText(content.items.filter((item) => 'str' in item));
+                chars += text.length;
+                if (chars > 12000000)
+                    throw error('النص طويل، حدّد نطاقًا أصغر / Select fewer pages');
+                lines.push(text);
+                numbers.push(number);
+            }
+            finally {
+                page.cleanup();
+            }
+            options.progress?.(i + 1, indices.length);
         }
-        return pages;
+        flush();
+        if (!parts.length)
+            throw error('لا يوجد نص. استخدم OCR في نسخة Python للصفحات المصوّرة. / No readable PDF text');
+        return parts;
     }
     finally {
+        signal?.removeEventListener('abort', abort);
         await task.destroy();
     }
 }
@@ -145,14 +218,15 @@ async function docxText(bytes) {
     });
     return lines.join('\n');
 }
-export async function readFile(file) {
-    if (!file.size || file.size > 25 * 1024 ** 2)
-        throw error('اختر ملفًا غير فارغ حتى 25 ميبيبايت / Check file size');
+export async function readFile(file, options = {}) {
     const ext = file.name.split('.').pop()?.toLowerCase();
+    const limit = ext === 'pdf' ? 200 : 25;
+    if (!file.size || file.size > limit * 1024 ** 2)
+        throw error('اختر ملفًا غير فارغ حتى ' + limit + ' ميبيبايت / File too large or empty');
+    if (ext === 'pdf')
+        return pdfPages(file, options);
     const data = new Uint8Array(await file.arrayBuffer());
     switch (ext) {
-        case 'pdf':
-            return passages(file.name, await pdfPages(data), true);
         case 'docx':
             return passages(file.name, [await docxText(data)]);
         case 'md':
@@ -162,11 +236,43 @@ export async function readFile(file) {
             throw error('صيغة غير مدعومة في النسخة الثابتة / Unsupported file type');
     }
 }
-export function offline(parts, style, count) {
+export function offline(parts, style, count, opts = {}) {
+    const total = parts.length;
+    if (opts.focus?.trim()) {
+        const terms = key(opts.focus).match(/[\p{L}\p{N}]+/gu) ?? [];
+        parts = parts.filter((p) => {
+            const s = key(p.source.heading + ' ' + p.text);
+            return terms.some((t) => s.includes(t));
+        });
+        if (!parts.length)
+            throw error('لم نجد موضوع التركيز / No matching passages');
+    }
+    const budget = opts.points ?? (style === 'short' ? 4 : style === 'detailed' ? 60 : 12);
+    const subset = new Set();
+    if (budget && parts.length > budget) {
+        for (let i = 0; i < budget; i++) {
+            let at = i === 0 ? 0 : i === budget - 1 ? parts.length - 1 : Math.floor((i * parts.length) / budget);
+            if (i > 0 && i < budget - 1) {
+                const end = Math.floor(((i + 1) * parts.length) / budget);
+                for (let candidate = at; candidate < end; candidate++)
+                    if (/ (هو|هي|تعني|يعني|is|est) /.test(parts[candidate].text)) {
+                        at = candidate;
+                        break;
+                    }
+            }
+            subset.add(at);
+        }
+    }
+    const cap = style === 'short' ? 1 : style === 'detailed' ? 6 : 3;
+    const max = budget ? Math.min(cap, Math.max(1, Math.floor(budget / parts.length))) : cap;
+    const summaries = new Set();
     const doc = { language: 'ar', style, summary: [], glossary: [], flashcards: [], quiz: [] };
     const definitions = [], gaps = [];
     const seen = new Set(), terms = new Set();
-    for (const part of parts) {
+    for (const [pos, part] of parts.entries()) {
+        const include = !subset.size || subset.has(pos);
+        if (!include && opts.summaryOnly)
+            continue;
         const { source } = part;
         const points = split(part.text);
         const preferred = new Set([0]);
@@ -178,6 +284,8 @@ export function offline(parts, style, count) {
             const match = sentence.match(/^(.{2,55}?)\s+(هو|هي|تعني|يعني|is|est)\s+(.+)$/u);
             if (match) {
                 preferred.add(i);
+                if (opts.summaryOnly)
+                    continue;
                 const [, term, link, definition] = match;
                 if (terms.has(key(term)))
                     continue;
@@ -185,22 +293,38 @@ export function offline(parts, style, count) {
                 doc.glossary.push({ term, definition, source });
                 definitions.push({ question: '____ ' + link + ' ' + definition, answer: term, source });
             }
-            else if (gaps.length < count * 3) {
+            else if (!opts.summaryOnly && gaps.length < count * 3) {
                 const words = sentence.match(/[\p{L}\p{M}]{4,}/gu) ?? [];
                 for (const answer of [...new Set(words)].sort((a, b) => b.length - a.length).slice(0, 2)) {
                     gaps.push({ question: sentence.replace(answer, '____'), answer, source });
                 }
             }
         }
-        const max = style === 'short' ? 1 : style === 'detailed' ? 6 : 3;
+        if (!include)
+            continue;
         for (const i of points.keys())
             preferred.add(i);
-        for (const i of [...preferred].slice(0, max).sort((a, b) => a - b)) {
-            if (points[i])
-                doc.summary.push({ source, text: points[i] });
+        const picks = [...preferred]
+            .filter((i) => points[i] && !summaries.has(key(points[i])))
+            .slice(0, max);
+        for (const i of picks.sort((a, b) => a - b)) {
+            const id = key(points[i]);
+            if (summaries.has(id))
+                continue;
+            summaries.add(id);
+            doc.summary.push({ source, text: points[i] });
         }
     }
     const cards = [...definitions, ...gaps];
+    if (cards.length > count && parts.length > count) {
+        const use = new Set(Array.from({ length: count }, (_, i) => Math.round((i * (cards.length - 1)) / Math.max(1, count - 1))));
+        const first = cards.filter((_, i) => use.has(i)), rest = cards.filter((_, i) => !use.has(i));
+        cards.length = 0;
+        for (const c of first)
+            cards.push(c);
+        for (const c of rest)
+            cards.push(c);
+    }
     doc.flashcards = cards.slice(0, count);
     const pool = [...new Map(cards.map((c) => [key(c.answer), c.answer])).values()];
     for (const card of cards) {
@@ -225,10 +349,16 @@ export function offline(parts, style, count) {
             explanation: card.question.replace('____', card.answer),
         });
     }
-    const warnings = doc.quiz.length < count || doc.flashcards.length < count
+    const warnings = !opts.summaryOnly && (doc.quiz.length < count || doc.flashcards.length < count)
         ? ['المادة قصيرة، أعددنا ما يكفيه النص من تمارين مختلفة.']
         : [];
-    return { study: doc, warnings, passages: parts, md: markdown(doc) };
+    if (subset.size)
+        warnings.unshift('ملخّص انتقائي من ' +
+            subset.size +
+            ' من أصل ' +
+            parts.length +
+            ' مقطعًا. اختر «كل المقاطع» لتوسيع التغطية.');
+    return { total, study: doc, warnings, passages: parts, md: markdown(doc) };
 }
 function markdown(s) {
     const summary = s.summary
@@ -237,15 +367,15 @@ function markdown(s) {
     const result = [
         '# الملخص',
         summary,
-        '# البطاقات',
+        ...(s.flashcards.length ? ['# البطاقات'] : []),
         ...s.flashcards.map((c) => c.question + ' — ' + c.answer + ' [' + label(c.source) + ']'),
-        '# الاختبار',
+        ...(s.quiz.length ? ['# الاختبار'] : []),
         ...s.quiz.map((q, i) => [
             i + 1 + '. ' + q.question,
             ...q.choices.map((c, j) => '   ' + (j + 1) + '. ' + c),
             'الإجابة ' + (q.correct + 1) + ' — ' + q.explanation + ' [' + label(q.source) + ']',
         ].join('\n')),
-        '# المصطلحات',
+        ...(s.glossary.length ? ['# المصطلحات'] : []),
         ...s.glossary.map((t) => t.term + ' — ' + t.definition + ' [' + label(t.source) + ']'),
     ];
     return result.join('\n\n').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

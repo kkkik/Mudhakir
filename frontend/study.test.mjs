@@ -60,3 +60,28 @@ test('Short inputs yield no invented options', () => {
   assert.ok(result.warnings.length);
   assert.throws(() => passages('empty.pdf', [''], true));
 });
+
+import { selectedPages } from '../src/mudhakir/web/study.js';
+test('Arabic page ranges preserve physical page numbers', () => {
+  assert.deepEqual(selectedPages('٢–٤، ۳, 9-', 10), [2, 3, 4, 9, 10]);
+  assert.deepEqual(selectedPages('', 2), [1, 2]);
+  assert.equal(selectedPages('4501-5000', 5000).length, 500);
+  for (const spec of ['4-2', '0', '5001', '3,,5', '1-5000'])
+    assert.throws(() => selectedPages(spec, 5000));
+  assert.equal(passages('عربي.pdf', ['نص عربي'], true, [808])[0].source.page, 808);
+});
+test('Long outlines include the end, can cover all chunks and support focused reading', () => {
+  const parts = passages(
+    'عربي.pdf',
+    Array.from({ length: 640 }, (_, i) => 'الطاقة في تجربة رقم ' + i + '.'),
+    true,
+  );
+  const doc = offline(parts, 'medium', 8, { summaryOnly: true });
+  assert.equal(doc.study.summary.length, 12);
+  assert.equal(doc.study.summary.at(-1).source.page, 640);
+  assert.equal(doc.study.flashcards.length, 0);
+  assert.doesNotMatch(doc.md, /البطاقات/);
+  assert.equal(offline(parts, 'medium', 4, { points: 0 }).study.summary.length, 640);
+  assert.throws(() => offline(water, 'medium', 2, { focus: 'الفضاء' }));
+  assert.equal(offline(water, 'medium', 2, { focus: 'التسرّب' }).study.summary[0].source.chunk, 'c0002');
+});
