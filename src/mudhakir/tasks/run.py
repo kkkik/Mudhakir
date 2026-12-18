@@ -55,7 +55,7 @@ def study(
         raise StudyError("خيارات المهمة غير صالحة / Invalid task options")
     parts = chunks(normalize(extract(path, cfg.max_mb)), cfg.chunk_size, cfg.overlap)
     engine = None
-    if not offline:
+    if not offline and (model is not None or cfg.provider != "mock"):
         engine = Engine(cfg, model or provider(cfg, warn), Cache() if cfg.cache else None, warn)
     output = Study(style=style, language=cfg.lang)
     tasks = ["summary", "flashcards", "quiz"] if task == "all" else [task]
