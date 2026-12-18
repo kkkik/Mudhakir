@@ -60,6 +60,8 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def valid(self) -> Settings:
+        if self.model.lower().startswith("gsk_"):
+            raise ValueError("معرّف النموذج فقط / Expected model ID")
         if self.provider == "groq":
             if self.endpoint != GROQ_URL:
                 raise ValueError("عنوان Groq ثابت / Groq endpoint is fixed")

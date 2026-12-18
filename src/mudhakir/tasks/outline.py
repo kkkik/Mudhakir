@@ -35,9 +35,11 @@ def focused(parts: list[Chunk], focus: str) -> list[Chunk]:
     if not focus.strip():
         return parts
     keys = set(re.findall(r"\w+", compare(focus)))
-    result = [
-        p for p in parts if any(word in compare(p.heading + " " + p.original) for word in keys)
-    ]
+    result = []
+    for p in parts:
+        content = compare(p.heading + " " + p.original)
+        if any(word in content for word in keys):
+            result.append(p)
     if not result:
         raise StudyError("لم نجد موضوع التركيز في المقاطع / No passages match the focus")
     return result

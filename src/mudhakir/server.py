@@ -3,6 +3,8 @@
 import json
 import os
 import re
+import select
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from io import BufferedIOBase, BytesIO
@@ -12,8 +14,9 @@ from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
 from mudhakir.config import GROQ_MODEL, Settings, load
-from mudhakir.errors import StudyError
+from mudhakir.errors import ProviderFailure, StudyError
 from mudhakir.export.markdown import render
+from mudhakir.llm.groq import check_connection
 from mudhakir.tasks.ask import OllamaEmbeddings, Query, ask
 from mudhakir.tasks.run import read_parts, study
 
@@ -43,7 +46,7 @@ def web_settings(cfg: Settings, options: dict[str, str]) -> Settings:
         if options.get("consent") != "1":
             raise StudyError("يلزم إذن صريح لمشاركة النص مع Groq / Consent required")
         model = options.get("groq_model") or (cfg.model if cfg.provider == "groq" else GROQ_MODEL)
-        if not re.fullmatch(r"[a-zA-Z0-9._:/-]{1,128}", model):
+        if model.startswith("gsk_") or not re.fullmatch(r"[a-zA-Z0-9._:/-]{1,128}", model):
             raise StudyError("معرّف النموذج غير صالح / Invalid Groq model ID")
         updates.update(provider="groq", model=model, base_url="", allow_remote=True)
     elif options.get("model") == "1" and cfg.remote:
@@ -72,7 +75,12 @@ def analyze_stream(
                     raise StudyError("انقطع رفع الملف / Incomplete file")
                 target.write(block)
                 size -= len(block)
-        parts = read_parts(path, cfg, options.get("pages", ""))
+
+        def progress(done: int, total: int) -> None:
+            if check := check_connection.get():
+                check()
+
+        parts = read_parts(path, cfg, options.get("pages", ""), progress)
         result: dict[str, object] = {}
         if options.get("read") != "1":
             result["total"] = len(parts)
@@ -121,6 +129,12 @@ def answer(raw: bytes, cfg: Settings, options: dict[str, str] | None = None) -> 
 class Handler(BaseHTTPRequestHandler):
     timeout = 30
 
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def log_message(self, format: str, *args: object) -> None:
         pass
 
@@ -150,6 +164,15 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(404, "غير موجود / Not found".encode())
 
+    def check_client(self) -> None:
+        # HTTP/1.0, one operation per connection. Check for EOF without consuming bytes.
+        sock = self.connection
+        try:
+            if select.select([sock], [], [], 0)[0] and not sock.recv(1, socket.MSG_PEEK):
+                raise ProviderFailure("أُلغي الطلب / Client disconnected")
+        except OSError:
+            raise ProviderFailure("انقطع الاتصال / Client disconnected") from None
+
     def do_POST(self) -> None:
         url = urlsplit(self.path)
         origin = f"127.0.0.1:{self.connection.getsockname()[1]}"
@@ -170,6 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             if not STUDY_LOCK.acquire(blocking=False):
                 self.send(409, "انتظر اكتمال المعالجة / Busy".encode())
                 return
+            token = check_connection.set(self.check_client)
             try:
                 result = (
                     answer(self.rfile.read(n), cfg, options)
@@ -177,6 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                     else analyze_stream(self.rfile, n, options, cfg)
                 )
             finally:
+                check_connection.reset(token)
                 STUDY_LOCK.release()
         except StudyError as exc:
             self.send(400, str(exc).encode())

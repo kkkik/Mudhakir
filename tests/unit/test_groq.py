@@ -114,3 +114,21 @@ def test_groq_ask_explicit(monkeypatch):
     result = cli.invoke(app, args + ["--allow-remote"])
     assert result.exit_code == 0 and "بخار" in result.stdout
     assert "القطر" not in seen[0]["messages"][1]["content"]
+
+
+def test_abort_between_requests(monkeypatch):
+    from mudhakir.llm.groq import check_connection
+
+    def cancelled():
+        raise ProviderFailure("أُلغي / Cancelled")
+
+    seen = intercept(monkeypatch, [])
+    token = check_connection.set(cancelled)
+    try:
+        with pytest.raises(ProviderFailure, match="Cancelled"):
+            GroqProvider(Settings(provider="groq", allow_remote=True)).generate("نص", {})
+    finally:
+        check_connection.reset(token)
+    assert not seen
+    with pytest.raises(StudyError):
+        load(provider="groq", model="gsk_invalid")

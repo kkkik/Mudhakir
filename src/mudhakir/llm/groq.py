@@ -3,6 +3,8 @@
 import json
 import os
 import time
+from collections.abc import Callable
+from contextvars import ContextVar
 
 import httpx
 
@@ -10,6 +12,11 @@ from mudhakir.config import GROQ_URL, Settings
 from mudhakir.errors import ProviderFailure
 
 from .base import Schema
+
+# Limited to the current request thread. CLI calls have no browser connection.
+check_connection: ContextVar[Callable[[], None] | None] = ContextVar(
+    "check_connection", default=None
+)
 
 
 class GroqProvider:
@@ -40,6 +47,8 @@ class GroqProvider:
         try:
             with httpx.Client(timeout=90, trust_env=False, follow_redirects=False) as client:
                 for attempt in range(3):
+                    if check := check_connection.get():
+                        check()
                     response = client.post(
                         GROQ_URL + "/chat/completions",
                         json=payload,

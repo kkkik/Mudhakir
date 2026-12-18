@@ -401,7 +401,12 @@ function draw() {
 async function post(path, body) {
     if (!local)
         throw new Error('المعالجة المحلية فقط / Local requests only');
-    const response = await fetch(path, { method: 'POST', body, headers: { 'X-Mudhakir': 'study' } });
+    const response = await fetch(path, {
+        method: 'POST',
+        signal: pending?.signal,
+        body,
+        headers: { 'X-Mudhakir': 'study' },
+    });
     if (!response.ok)
         throw new Error(await response.text());
     return response.json();
@@ -417,6 +422,11 @@ async function run(automatic = false) {
     const send = cloud();
     if (send && (!ready || !field('consent').checked || automatic))
         return showError(new Error('اضبط المفتاح وأكّد موافقتك أولاً / Groq consent and key required'));
+    if (send && /^gsk_/i.test(field('groqModel').value.trim())) {
+        field('groqModel').value = '';
+        field('consent').checked = false;
+        return showError(new Error('اكتب معرّف النموذج فقط، المفتاح في بيئة الخادم / Model ID only'));
+    }
     const remote = send
         ? { groq: '1', consent: '1', groq_model: field('groqModel').value.trim() }
         : { groq: '0', consent: '0', groq_model: '' };
@@ -440,7 +450,7 @@ async function run(automatic = false) {
     meter.removeAttribute('value');
     $('loading').hidden = false;
     $('status').textContent = send ? 'جارٍ تجهيز المقاطع لـ Groq…' : 'جارٍ قراءة المادة…';
-    $('cancel').hidden = local;
+    $('cancel').hidden = false;
     runButton.disabled = true;
     $('action').textContent = 'جارٍ التحضير…';
     try {
@@ -451,7 +461,7 @@ async function run(automatic = false) {
                 const params = new URLSearchParams({
                     ext: item.name.split('.').pop().toLowerCase(),
                     style,
-                    count: count.value,
+                    count: summaryOnly() || asking ? '1' : count.value,
                     read: asking ? '1' : '0',
                     model: method() === 'local' ? '1' : '0',
                     pages,
@@ -690,7 +700,7 @@ for (const id of [
     $(id).oninput = reset;
 $('cancel').onclick = () => {
     reset();
-    toast('أُلغيت القراءة');
+    toast(local ? 'أُلغي الطلب. قد يكتمل طلب النموذج الجاري.' : 'أُلغيت القراءة');
 };
 $('how').onclick = $('groqHelp').onclick = () => setup.showModal();
 $('closeSetup').onclick = () => setup.close();
