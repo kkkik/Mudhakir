@@ -5,7 +5,11 @@ from mudhakir.errors import StudyError
 
 
 def read(path: Path, model_dir: str, lang: str) -> list[str]:
-    if not model_dir or not (Path(model_dir) / "model.bin").is_file():
+    # Without tokenizer.json faster-whisper may try Tokenizer.from_pretrained.
+    if not model_dir or not all(
+        (Path(model_dir) / name).is_file()
+        for name in ("model.bin", "tokenizer.json", "config.json")
+    ):
         raise StudyError("حدّد مجلد نموذج محلي / Set --whisper-model to a local model directory")
     try:
         whisper = import_module("faster_whisper")

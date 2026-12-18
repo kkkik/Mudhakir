@@ -59,3 +59,11 @@ def test_prompt_versions_and_sample():
     for file in (root / "prompts").glob("*.md"):
         assert file.read_text().startswith("---\nversion: ")
     assert (root / "web/example.md").read_bytes() == Path("examples/water.md").read_bytes()
+
+
+def test_partial_model_avoids_network_fallback(tmp_path):
+    file = tmp_path / "audio.mp3"
+    file.touch()
+    (tmp_path / "model.bin").touch()
+    with pytest.raises(StudyError, match="whisper-model"):
+        extract(file, whisper_model=str(tmp_path))

@@ -46,3 +46,8 @@ def test_invalid(suffix, tmp_path):
     p.write_bytes(b"")
     with pytest.raises(StudyError):
         extract(p)
+
+
+def test_processing_does_not_change_spelling():
+    assert arabic.process("أولى تجربة") == "أولى تجربة"
+    assert arabic.compare("أولى تجربة") == arabic.compare("اولي تجربه")

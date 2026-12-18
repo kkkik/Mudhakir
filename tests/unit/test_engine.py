@@ -69,3 +69,24 @@ def test_cached_and_repair():
     engine.llm = bad = MockProvider("wrong")
     assert ask(3) is None and len(bad.calls) == 4 and warnings
     assert (Path.home() / ".cache/mudhakir/results.db").is_file()
+
+
+def test_fail_closed_for_cloud_and_custom_hosts():
+    from mudhakir.llm.ollama import OllamaProvider
+
+    cfg = Settings(base_url="https://example.invalid")
+    with pytest.raises(StudyError, match="Remote"):
+        OllamaProvider(cfg).generate("مادة سرية", {})
+    with pytest.raises(StudyError):
+        load(base_url="http://127.0.0.1@example.com")
+
+
+def test_invalid_document_not_echoed():
+    engine = Engine(
+        Settings(provider="mock"),
+        MockProvider('{"sensitivePrivateValue":"x"}'),
+        None,
+        lambda msg: None,
+    )
+    engine.run(chunks([Page(1, "نص")])[0], "test", "---\nversion: 1\n---\nتعليمات", {}, Result)
+    assert all("sensitivePrivateValue" not in p for p in engine.llm.calls)
