@@ -34,3 +34,9 @@ strict = true
 files = ["src/mudhakir"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["mudhakir.text", "mudhakir.tasks", "mudhakir.export", "mudhakir.schemas"]
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
