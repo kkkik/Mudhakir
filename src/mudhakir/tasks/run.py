@@ -16,6 +16,7 @@ from mudhakir.text.chunk import Chunk, chunks
 from mudhakir.text.normalize import normalize
 
 from .flashcards import cloze
+from .glossary import terms
 from .quiz import multiple_choice
 from .summarize import extractive
 
@@ -47,18 +48,38 @@ def study(
     offline: bool = False,
 ) -> Study:
     if (
-        task not in ("summary", "flashcards", "quiz", "all")
+        task not in ("summary", "flashcards", "quiz", "all", "glossary")
         or style not in ("short", "medium", "detailed")
         or difficulty not in ("easy", "medium", "hard")
         or not 1 <= count <= 500
     ):
         raise StudyError("خيارات المهمة غير صالحة / Invalid task options")
-    parts = chunks(normalize(extract(path, cfg.max_mb)), cfg.chunk_size, cfg.overlap)
+    parts = chunks(
+        normalize(
+            extract(path, cfg.max_mb, ocr=cfg.ocr, whisper_model=cfg.whisper_model, lang=cfg.lang)
+        ),
+        cfg.chunk_size,
+        cfg.overlap,
+    )
     engine = None
-    if not offline and (model is not None or cfg.provider != "mock"):
+    if task != "glossary" and not offline and (model is not None or cfg.provider != "mock"):
         engine = Engine(cfg, model or provider(cfg, warn), Cache() if cfg.cache else None, warn)
     output = Study(style=style, language=cfg.lang)
     tasks = ["summary", "flashcards", "quiz"] if task == "all" else [task]
+    if task in ("glossary", "all"):
+        known: set[str] = set()
+        for part in parts:
+            origin = Source(
+                chunk=part.id,
+                page=part.page if path.suffix.lower() == ".pdf" else None,
+                heading=part.heading,
+            )
+            for term in terms(part, origin, cfg):
+                if compare(term.term) not in known:
+                    output.glossary.append(term)
+                    known.add(compare(term.term))
+        if task == "glossary":
+            tasks = []
     pool: list[str] = []
     for kind in tasks:
         template = _template(kind)
@@ -135,7 +156,7 @@ def study(
             warn(
                 f"{kind} {len(seen)}/{count} المادة أو الاستجابات غير كافية / Insufficient content or valid responses"
             )
-    if not (output.summary or output.flashcards or output.quiz):
+    if not (output.summary or output.flashcards or output.quiz or output.glossary):
         raise StudyError(
             "لا توجد نتائج صالحة، راجع المادة أو النموذج / No valid output, check input or model"
         )

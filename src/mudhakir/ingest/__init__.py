@@ -21,14 +21,20 @@ def ingest(path: Path, max_mb: int = 25) -> Path:
     return path
 
 
-def extract(path: Path, max_mb: int = 25) -> list[Page]:
+def extract(
+    path: Path, max_mb: int = 25, *, ocr: bool = False, whisper_model: str = "", lang: str = "ar"
+) -> list[Page]:
     path = ingest(path, max_mb)
     try:
         match path.suffix.lower():
             case ".txt" | ".md":
                 data = text.read(path)
             case ".pdf":
-                data = pdf.read(path)
+                data = pdf.read(path, ocr)
+            case ".wav" | ".mp3" | ".m4a" | ".flac" | ".ogg" | ".webm":
+                from . import audio
+
+                data = audio.read(path, whisper_model, lang)
             case ".docx":
                 data = docx.read(path, max_mb * 1024**2)
             case _:

@@ -27,6 +27,12 @@ def render(doc: Study) -> str:
                 + "]"
             )
         lines.append((" " if doc.style == "short" else "\n").join(body))
+    if doc.glossary:
+        lines.append("# " + {"ar": "المصطلحات", "en": "Glossary", "fr": "Glossaire"}[doc.language])
+        for term in doc.glossary:
+            lines.append(
+                f"**{escape(term.term)}** — {escape(term.definition)} [{term.source.label}]"
+            )
     if doc.flashcards:
         lines.append("# " + labels[1])
         for card in doc.flashcards:

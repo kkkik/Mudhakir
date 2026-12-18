@@ -18,6 +18,10 @@ dependencies = [
 mudhakir = "mudhakir.cli:app"
 
 [project.optional-dependencies]
+ocr = ["pytesseract>=0.3.13,<0.4","Pillow>=10,<14"]
+audio = ["faster-whisper>=1.1,<2","av>=16.1,<17"]
+pdf = ["weasyprint>=65,<71"]
+full = ["mudhakir[ocr,audio,pdf]"]
 dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.14,<0.18", "mypy>=1.18,<3", "pre-commit>=4,<5"]
 
 [tool.setuptools.package-data]

@@ -64,7 +64,14 @@ class MCQ(Question):
     source: Source
 
 
+class Term(Strict):
+    term: Text
+    definition: Text
+    source: Source
+
+
 class Study(Strict):
+    glossary: list[Term] = Field(default_factory=list)
     style: str
     language: str
     summary: list[Note] = Field(default_factory=list)
