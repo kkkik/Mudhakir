@@ -9,3 +9,5 @@ dist/
 .coverage*
 htmlcov/
 out/
+node_modules/
+*.tsbuildinfo

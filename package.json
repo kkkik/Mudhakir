@@ -1,0 +1,19 @@
+{
+  "name": "mudhakir-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "tsc && node frontend/build.mjs",
+    "test": "node --test frontend/*.test.mjs",
+    "smoke": "node frontend/smoke.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "5.3.1",
+    "fflate": "0.8.4",
+    "pdfjs-dist": "5.4.624",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}

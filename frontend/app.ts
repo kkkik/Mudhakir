@@ -1,0 +1,532 @@
+import { anki, offline, readFile, search } from './study.js';
+import type { Answer, Bundle, Passage, Source } from './study.js';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const buttons = (attribute: string) =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-' + attribute + ']'));
+const local = document.documentElement.dataset.mode === 'local';
+const text = $<HTMLTextAreaElement>('text'),
+  query = $<HTMLTextAreaElement>('query');
+const count = $<HTMLInputElement>('count'),
+  fileInput = $<HTMLInputElement>('file');
+const root = $('content'),
+  dialog = $<HTMLDialogElement>('sourceDialog');
+const runButton = $<HTMLButtonElement>('run');
+const mode = () => $<HTMLInputElement>('model').checked && local;
+let asking = false,
+  sample = true,
+  style = 'medium',
+  tab = 'summary',
+  revision = 0;
+let files: File[] = [],
+  results: Bundle | undefined,
+  answer: Answer | undefined,
+  sources: Passage[] = [];
+let slide = 0,
+  flipped = false,
+  step = 0,
+  chosen: number[] = [];
+let demo = '',
+  toastTimer = 0;
+
+function el<K extends keyof HTMLElementTagNameMap>(name: K, value?: string, cls?: string) {
+  const element = document.createElement(name);
+  if (value !== undefined) element.textContent = value;
+  if (cls) element.className = cls;
+  return element;
+}
+function button(label: string, action: () => void, cls?: string) {
+  const b = el('button', label, cls);
+  b.onclick = action;
+  return b;
+}
+function toast(message: string) {
+  $('toast').hidden = false;
+  $('toast').textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => ($('toast').hidden = true), 2800);
+}
+function showError(err: unknown) {
+  $('error').hidden = false;
+  $('error').textContent =
+    err instanceof Error && /[ء-ي]/.test(err.message)
+      ? err.message
+      : 'تعذّرت القراءة. راجع الصيغة وحجم الملف. / Cannot read input.';
+}
+function setStyle(value: string) {
+  style = value;
+  for (const b of buttons('style')) b.setAttribute('aria-pressed', String(b.dataset.style === style));
+}
+function reset() {
+  revision++;
+  results = answer = undefined;
+  sources = [];
+  runButton.disabled = false;
+  $('action').textContent = asking ? 'البحث عن الإجابة' : 'إعداد المراجعة';
+  $('error').hidden = $('notes').hidden = $('exports').hidden = true;
+  $('mode').textContent = asking ? 'مراجع متعددة' : 'مادة جديدة';
+  $('lesson').textContent = asking ? 'اسأل مصادرك' : 'مراجعة جديدة';
+  $('stats').textContent = '';
+  $('heading').textContent = asking ? 'الإجابة' : 'نتائج الدراسة';
+  root.replaceChildren(
+    el('p', asking ? 'أضف المصادر واكتب سؤالك.' : 'أعدّ المراجعة لعرض النتائج هنا.', 'empty'),
+  );
+  closeMenu();
+}
+function fileList() {
+  const box = $('files');
+  box.replaceChildren();
+  files.forEach((f, i) => {
+    const line = el('div', undefined, 'fileTag');
+    const remove = button('×', () => {
+      files.splice(i, 1);
+      reset();
+      fileList();
+    });
+    remove.setAttribute('aria-label', 'إزالة ' + f.name);
+    line.append(el('bdi', f.name), remove);
+    box.append(line);
+  });
+  $('paste').hidden = files.length > 0;
+  fileInput.multiple = asking;
+  $('dropLabel').textContent = asking ? 'اختر حتى 8 ملفات أو اسحبها هنا' : 'اسحب ملفك هنا أو اختر ملفًا';
+}
+function addFiles(newFiles: File[]) {
+  if (!newFiles.length) return;
+  const all = asking ? [...files, ...newFiles] : newFiles;
+  if (all.length > (asking ? 8 : 1))
+    return showError(new Error('تجاوزت عدد الملفات المسموح / Too many files'));
+  if (new Set(all.map((f) => f.name)).size !== all.length)
+    return showError(new Error('استخدم أسماء ملفات مختلفة / Duplicate filename'));
+  if (!local && all.some((f) => f.size > 25 * 1024 ** 2))
+    return showError(new Error('الحد لكل ملف 25 ميبيبايت / File too large'));
+  files = all;
+  sample = false;
+  reset();
+  fileList();
+}
+function switchMode(value: boolean) {
+  if (asking === value) return;
+  if (!value && files.length > 1 && !confirm('سيُستخدم الملف الأول وحده للمراجعة. هل تريد المتابعة؟'))
+    return;
+  asking = value;
+  files = files.slice(0, 1);
+  $('review').setAttribute('aria-pressed', String(!asking));
+  $('ask').setAttribute('aria-pressed', String(asking));
+  $('title').textContent = asking ? 'اسأل مصادرك' : 'مساحة المراجعة';
+  $('subtitle').textContent = asking
+    ? 'ابحث في عدة ملفات واقرأ الإجابة مع النص الذي يدعمها.'
+    : 'حوّل موادّك الدراسية إلى ملخّص وبطاقات واختبار قصير.';
+  $('entryTitle').textContent = asking ? 'مصادر الإجابة' : 'المادة الدراسية';
+  $('options').hidden = $('tabs').hidden = asking;
+  $('queryBox').hidden = !asking;
+  reset();
+  fileList();
+  if (sample && asking) query.value = 'ما هو التبخر؟';
+  if (!asking && sample) void run(true);
+}
+function refLabel(s: Source) {
+  return (s.page ? 'ص ' + s.page + ' · ' : '') + 'المقطع ' + Number(s.chunk.slice(1));
+}
+function reference(s: Source, file?: string) {
+  const passage = sources.find((x) => x.source.chunk === s.chunk && (!file || x.file === file));
+  const ref = button(
+    refLabel(s),
+    () => {
+      if (!passage) return;
+      $('origin').textContent = [passage.file, s.heading, refLabel(s)].filter(Boolean).join(' · ');
+      $('quote').textContent = passage.text;
+      dialog.showModal();
+    },
+    'ref',
+  );
+  ref.title = 'عرض النص الأصلي';
+  return ref;
+}
+
+function nav(index: number, length: number, change: (n: number) => void) {
+  const line = el('div', undefined, 'cardNav');
+  const prev = button('السابق', () => change(index - 1)),
+    next = button('التالي', () => change(index + 1));
+  prev.disabled = index === 0;
+  next.disabled = index === length - 1;
+  line.append(prev, el('span', String(index + 1) + ' من ' + length), next);
+  root.append(line);
+}
+function drawCards(data: Bundle) {
+  const list = data.study.flashcards,
+    card = list[slide];
+  if (!card) return;
+  const face = button(
+    '',
+    () => {
+      flipped = !flipped;
+      draw();
+      root.querySelector('button')?.focus();
+    },
+    flipped ? 'cardFace flipped' : 'cardFace',
+  );
+  face.append(
+    el('small', flipped ? 'الإجابة' : 'السؤال'),
+    el('span', flipped ? card.answer : card.question),
+    el('small', 'اضغط لقلب البطاقة'),
+  );
+  root.append(face, reference(card.source));
+  nav(slide, list.length, (n) => {
+    slide = n;
+    flipped = false;
+    draw();
+  });
+}
+function drawQuiz(data: Bundle) {
+  const list = data.study.quiz,
+    item = list[step];
+  if (!item) return;
+  const result = chosen.filter((n, i) => list[i]?.correct === n).length;
+  const done = chosen.length === list.length;
+  const progress = el('progress');
+  progress.max = list.length;
+  progress.value = chosen.length;
+  progress.setAttribute('aria-label', 'تقدّم الاختبار');
+  root.append(
+    progress,
+    el(
+      'p',
+      done
+        ? 'النتيجة النهائية  ' + result + ' من ' + list.length
+        : 'أجبت عن ' + chosen.length + ' من ' + list.length,
+      'muted',
+    ),
+  );
+  root.append(el('h4', item.question, 'question'));
+  const picked = chosen[step];
+  item.choices.forEach((choice, i) => {
+    const b = button(
+      choice,
+      () => {
+        chosen[step] = i;
+        draw();
+      },
+      'option',
+    );
+    if (picked !== undefined) {
+      b.disabled = true;
+      if (i === item.correct) b.classList.add('correct');
+      else if (i === picked) b.classList.add('wrong');
+    }
+    root.append(b);
+  });
+  if (picked !== undefined) {
+    root.append(
+      el(
+        'p',
+        (picked === item.correct ? 'صحيح. ' : 'الصحيح هو «' + item.choices[item.correct] + '». ') +
+          item.explanation,
+        'answer',
+      ),
+      reference(item.source),
+    );
+  }
+  nav(step, Math.min(list.length, chosen.length + 1), (n) => {
+    step = n;
+    draw();
+  });
+  if (done)
+    root.append(
+      button(
+        'إعادة الاختبار',
+        () => {
+          chosen = [];
+          step = 0;
+          draw();
+        },
+        'secondary',
+      ),
+    );
+}
+function draw() {
+  root.replaceChildren();
+  if (answer) {
+    $('heading').textContent = answer.generated ? 'إجابة النموذج المحلي' : 'مقتطفات من المصادر';
+    if (answer.generated || !answer.citations.length) root.append(el('p', answer.answer, 'answer'));
+    answer.citations.forEach((hit, i) => {
+      const article = el('article'),
+        body = el('div');
+      body.append(el('b', hit.file), el('p', hit.text), reference(hit.source, hit.file));
+      article.append(el('span', String(i + 1), 'index'), body);
+      root.append(article);
+    });
+    return;
+  }
+  if (!results) return;
+  const doc = results.study;
+  const headings: Record<string, string> = {
+    summary: 'النقاط الرئيسية',
+    flashcards: 'بطاقات المراجعة',
+    quiz: 'اختبر معلوماتك',
+    glossary: 'قائمة المصطلحات',
+  };
+  $('heading').textContent = tab === 'summary' && style === 'short' ? 'الملخّص القصير' : headings[tab];
+  buttons('kind').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === tab)));
+  if (tab === 'flashcards') drawCards(results);
+  else if (tab === 'quiz') drawQuiz(results);
+  else {
+    let heading = '';
+    const list = tab === 'summary' ? doc.summary : doc.glossary;
+    list.forEach((item, i) => {
+      if (tab === 'summary' && style === 'detailed' && heading !== item.source.heading) {
+        heading = item.source.heading;
+        if (heading) root.append(el('h4', heading));
+      }
+      const article = el('article'),
+        body = el('div');
+      if ('definition' in item) body.append(el('b', item.term), el('p', item.definition));
+      else body.append(el('p', item.text));
+      body.append(reference(item.source));
+      article.append(el('span', String(i + 1), 'index'), body);
+      root.append(article);
+    });
+  }
+  if (!root.children.length)
+    root.append(el('p', 'لا تتوفر مادة كافية لهذا القسم. جرّب نصًا أطول يحتوي تعريفات واضحة.', 'empty'));
+}
+async function post<T>(path: string, body: Blob | string): Promise<T> {
+  if (!local) throw new Error('المعالجة المحلية فقط / Local requests only');
+  const response = await fetch(path, { method: 'POST', body, headers: { 'X-Mudhakir': 'study' } });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json() as Promise<T>;
+}
+function amount(n: number, one: string, two: string, few: string): string {
+  if (n === 1) return one + (one.endsWith('ة') ? ' واحدة' : ' واحد');
+  if (n === 2) return two;
+  return n + ' ' + (n >= 3 && n <= 10 ? few : one);
+}
+
+async function run(automatic = false) {
+  reset();
+  const ticket = revision;
+  const input = files.length
+    ? files
+    : [new File([text.value.trim()], sample ? 'دورة الماء.md' : 'ملاحظاتي.md', { type: 'text/plain' })];
+  const askText = query.value.trim();
+  if (!input[0].size || (!asking && (!count.value || !count.checkValidity())) || (asking && !askText)) {
+    return showError(new Error('أضف المادة وتحقق من الحقول المطلوبة / Check input'));
+  }
+  runButton.disabled = true;
+  $('action').textContent = 'جارٍ التحضير…';
+  try {
+    const parts: Passage[] = [];
+    let bundle: Bundle | undefined, result: Answer | undefined;
+    for (const item of input) {
+      if (local) {
+        const params = new URLSearchParams({
+          ext: item.name.split('.').pop()!.toLowerCase(),
+          style,
+          count: count.value,
+          read: asking ? '1' : '0',
+          model: mode() ? '1' : '0',
+          ocr: $<HTMLInputElement>('ocr').checked ? '1' : '0',
+        });
+        const data = await post<Bundle>('./study?' + params, item);
+        for (const passage of data.passages) passage.file = item.name;
+        parts.push(...data.passages);
+        if (!asking) bundle = data;
+      } else parts.push(...(await readFile(item)));
+      if (ticket !== revision) return;
+    }
+    if (asking) {
+      result = local
+        ? await post<Answer>(
+            './ask',
+            JSON.stringify({ question: askText, passages: parts, generate: mode() }),
+          )
+        : search(askText, parts);
+    } else if (!local) bundle = offline(parts, style, Number(count.value));
+    if (ticket !== revision) return;
+    sources = parts;
+    results = bundle;
+    answer = result;
+    tab = 'summary';
+    slide = step = 0;
+    flipped = false;
+    chosen = [];
+    $('mode').textContent = sample ? 'مثال تفاعلي' : asking ? 'سؤال المراجع' : 'مادة دراسية';
+    $('lesson').textContent = asking
+      ? askText
+      : parts[0].source.heading || input[0].name.replace(/\.[^.]+$/, '');
+    $('lesson').title = $('lesson').textContent ?? '';
+    const total = amount(parts.length, 'مقطع', 'مقطعان', 'مقاطع');
+    $('stats').textContent = (
+      bundle
+        ? [
+            total,
+            amount(bundle.study.flashcards.length, 'بطاقة', 'بطاقتان', 'بطاقات'),
+            amount(bundle.study.quiz.length, 'سؤال', 'سؤالان', 'أسئلة'),
+          ]
+        : [amount(input.length, 'ملف', 'ملفان', 'ملفات'), total]
+    ).join('  ·  ');
+    $('exports').hidden = false;
+    buttons('save').find((b) => b.dataset.save === 'csv')!.hidden = !bundle?.study.flashcards.length;
+    $('notes').textContent = bundle?.warnings.join(' · ') ?? '';
+    $('notes').hidden = !$('notes').textContent;
+    draw();
+    if (!automatic && innerWidth <= 850)
+      document.querySelector('.output')?.scrollIntoView({ block: 'start' });
+  } catch (err) {
+    if (ticket === revision) showError(err);
+  } finally {
+    if (ticket === revision) {
+      runButton.disabled = false;
+      $('action').textContent = asking ? 'البحث عن الإجابة' : 'إعداد المراجعة';
+    }
+  }
+}
+function closeMenu() {
+  $('menu').hidden = true;
+  $('download').setAttribute('aria-expanded', 'false');
+}
+function report() {
+  if (results) return results.md;
+  if (!answer) return '';
+  return [
+    '# ' + query.value,
+    answer.answer,
+    ...answer.citations.map((c) => c.file + ' · ' + refLabel(c.source) + '\n' + c.text),
+  ].join('\n\n');
+}
+function save(format: string) {
+  closeMenu();
+  if (format === 'print') {
+    window.print();
+    return;
+  }
+  const value =
+    format === 'csv' && results
+      ? anki(results.study)
+      : format === 'json'
+        ? JSON.stringify(results?.study ?? answer, null, 2)
+        : report();
+  const a = el('a');
+  a.download = 'mudhakir.' + format;
+  a.href = URL.createObjectURL(new Blob([value], { type: 'application/octet-stream' }));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function restore() {
+  if (!demo) return;
+  if ((!sample || files.length) && !confirm('هل تريد استبدال المادة الحالية بالمثال؟')) return;
+  files = [];
+  text.value = demo;
+  sample = true;
+  query.value = 'ما هو التبخر؟';
+  fileList();
+  count.value = '4';
+  $<HTMLInputElement>('model').checked = false;
+  $<HTMLInputElement>('ocr').checked = false;
+  setStyle('medium');
+  void run(true);
+}
+
+$('run').onclick = () => void run();
+$('open').onclick = () => fileInput.click();
+fileInput.onchange = () => {
+  addFiles(Array.from(fileInput.files ?? []));
+  fileInput.value = '';
+};
+$('drop').ondragover = (e) => {
+  e.preventDefault();
+  $('drop').classList.add('over');
+};
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = (e) => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  addFiles(Array.from(e.dataTransfer?.files ?? []));
+};
+$('clear').onclick = () => {
+  text.value = '';
+  sample = false;
+  reset();
+  text.focus();
+};
+text.oninput = () => {
+  sample = false;
+  reset();
+};
+query.oninput = reset;
+query.onkeydown = (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    void run();
+  }
+};
+$('review').onclick = () => switchMode(false);
+$('ask').onclick = () => switchMode(true);
+$('theme').onclick = () => {
+  const dark = document.documentElement.classList.toggle('dark');
+  $('theme')
+    .querySelector('use')!
+    .setAttribute('href', dark ? '#sun' : '#moon');
+  $('theme').setAttribute('aria-pressed', String(dark));
+};
+$('example').onclick = restore;
+$('minus').onclick = () => {
+  count.stepDown();
+  reset();
+};
+$('plus').onclick = () => {
+  count.stepUp();
+  reset();
+};
+for (const id of ['ocr', 'model', 'count']) $(id).oninput = reset;
+for (const b of buttons('style'))
+  b.onclick = () => {
+    setStyle(b.dataset.style!);
+    reset();
+  };
+for (const b of buttons('kind'))
+  b.onclick = () => {
+    if (results) {
+      tab = b.dataset.kind!;
+      draw();
+    }
+  };
+$('download').onclick = () => {
+  $('menu').hidden = !$('menu').hidden;
+  $('download').setAttribute('aria-expanded', String(!$('menu').hidden));
+};
+for (const b of buttons('save')) b.onclick = () => save(b.dataset.save!);
+$('copyBtn').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(report());
+    toast('تم نسخ المراجعة');
+  } catch {
+    toast('تعذّر النسخ، استخدم التصدير / Copy unavailable');
+  }
+};
+document.addEventListener('click', (e) => {
+  if (!$('exports').contains(e.target as Node)) closeMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMenu();
+});
+$('close').onclick = () => dialog.close();
+if (local) {
+  $('localControls').hidden = false;
+  fileInput.accept += ',.mp3,.wav,.ogg,.webm,.flac,.m4a';
+  $('types').textContent += ' · صوت';
+  $('footnote').textContent = 'تُعالج الملفات في الخادم المحلي على جهازك وتُحذف نسخها المؤقتة.';
+}
+fileList();
+reset();
+const first = revision;
+fetch('./example.md')
+  .then((r) => {
+    if (!r.ok) throw Error();
+    return r.text();
+  })
+  .then((s) => {
+    demo = s;
+    if (revision === first) restore();
+  })
+  .catch(() => showError(new Error('تعذّر فتح المثال. استخدم خادم HTTP. / Serve the site over HTTP.')));

@@ -1,53 +1,104 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html dir="rtl" lang="ar" data-mode="static">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="/icon.svg">
-<title>مُذاكِر · مساحة المراجعة</title>
-<link rel="stylesheet" href="/style.css">
-<script defer src="/app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
+<title>مُذاكِر · رفيق الدراسة</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
 </head>
 <body>
-<header><nav>
-<div class="brand"><svg viewBox="0 0 40 40" width="42" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#147665"/><path d="M7 12Q14 10 20 15Q26 10 33 12V28Q26 26 20 30Q14 26 7 28Z" fill="none" stroke="white" stroke-width="2"/><path d="M20 15V30" stroke="white" stroke-width="2"/><path d="M20 3L22 7L26 8L22 10L20 13L18 10L14 8L18 7Z" fill="#f9cd72"/></svg>مُذاكِر</div>
-<div class="row"><span class="local">معالجة محلية</span><button id="theme" aria-label="الوضع الداكن" aria-pressed="false" title="تبديل المظهر">☾</button></div>
-</nav></header>
-<main>
-<section class="intro">
-<div><h1>مساحة المراجعة</h1><p>حوّل محاضرتك إلى ملخص وبطاقات واختبار، على جهازك.</p></div>
-<button id="example" class="plain">استعادة المثال</button>
-</section>
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 6v15"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M20 15a3 3 0 0 1-3 3H9l-6 4V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3zM8 9h7m-7 4h4"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 13.3A9 9 0 0 1 10.7 3.2a9 9 0 1 0 10.1 10.1Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></symbol>
+<symbol id="reload" viewBox="0 0 24 24"><path d="M3 4v7h7M3 11a9 9 0 1 1 2 7"/></symbol>
+<symbol id="downloadGlyph" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="card" viewBox="0 0 24 24"><rect x="2" y="8" width="16" height="12" rx="2"/><path d="M6 4h13a3 3 0 0 1 3 3v9M7 14h6"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h8M3 5h1m-1 7h1m-1 7h1"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 14l3 3 5-6"/></symbol>
+<symbol id="spark" viewBox="0 0 24 24"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9M19 2v6m-3-3h6"/></symbol>
+<symbol id="fileGlyph" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 2v7h6M8 13h8m-8 4h5"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</svg>
+<header><div class="wrap top">
+<div class="brand"><img src="./icon.svg" width="42" height="42" alt="">مُذاكِر</div>
+<nav aria-label="أقسام التطبيق">
+<button id="review" aria-pressed="true"><svg><use href="#book"/></svg>المراجعة</button>
+<button id="ask" aria-pressed="false"><svg><use href="#chat"/></svg>اسأل مصادرك</button>
+</nav>
+<div class="tools">
+<div class="privacy"><svg><use href="#shield"/></svg><span>معالجة محلية</span></div>
+<button id="theme" class="square" aria-label="تبديل الوضع الداكن" aria-pressed="false"><svg><use href="#moon"/></svg></button>
+</div>
+</div></header>
+<main class="wrap">
+<div class="intro line">
+<div><h1 id="title">مساحة المراجعة</h1><p id="subtitle">حوّل موادّك الدراسية إلى ملخّص وبطاقات واختبار قصير.</p></div>
+<button id="example"><svg><use href="#reload"/></svg>استعادة المثال</button>
+</div>
 <div class="grid">
 <section class="panel entry">
-<h2>المادة الدراسية</h2>
-<div class="drop" id="drop">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 15V4m-5 5 5-5 5 5"/></svg>
-<button id="open" class="plain">اختر ملفًا أو اسحبه هنا</button>
-<small dir="ltr">PDF · DOCX · TXT · MD · صوت</small>
-<input id="file" type="file" hidden accept=".pdf,.docx,.txt,.md,.wav,.mp3,.m4a,.ogg,.webm,.flac">
+<h2><svg><use href="#fileGlyph"/></svg><span id="entryTitle">المادة الدراسية</span></h2>
+<div id="drop">
+<button id="open"><span class="uploadIcon"><svg><use href="#upload"/></svg></span>
+<span id="dropLabel">اسحب ملفك هنا أو <strong>اختر ملفًا</strong></span>
+<small dir="ltr" id="types">PDF · DOCX · TXT · MD</small></button>
+<input type="file" hidden id="file" accept=".pdf,.docx,.txt,.md"></div>
+<div id="files"></div>
+<div id="paste">
+<div class="line"><label for="text">أو الصق نصًا</label><button id="clear" class="link">مسح</button></div>
+<textarea id="text" dir="auto" placeholder="اكتب ملاحظاتك أو الصق النص هنا…" spellcheck="false"></textarea>
 </div>
-<div class="field"><label for="text" id="name">أو الصق نصًا</label><button id="clear" class="plain">مسح</button></div>
-<textarea id="text" dir="auto" placeholder="اكتب أو الصق المادة هنا…" spellcheck="false"></textarea>
-<div class="settings">
-<label>طول الملخص<select id="style"><option value="short">قصير</option><option value="medium" selected>متوسط</option><option value="detailed">مفصّل</option></select></label>
-<label>عدد البطاقات والأسئلة<input id="count" type="number" min="1" max="500" value="4"></label>
+<div id="options">
+<fieldset><legend>طول الملخّص</legend>
+<div class="segments"><button data-style="short">قصير</button><button data-style="medium" aria-pressed="true">متوسط</button><button data-style="detailed">مفصّل</button></div>
+</fieldset>
+<div class="line quantity"><label for="count">عدد البطاقات والأسئلة</label>
+<div class="counter" dir="ltr"><button id="minus" aria-label="إنقاص العدد">−</button><input type="number" min="1" max="500" id="count" value="4"><button id="plus" aria-label="زيادة العدد">+</button></div>
 </div>
-<label class="check"><input id="ocr" type="checkbox">قراءة الصفحات المصوّرة (OCR)</label>
-<label class="check"><input id="model" type="checkbox">استخدام النموذج المحلي</label>
-<button id="run">إعداد المراجعة</button>
-<p role="alert" hidden id="error" dir="auto"></p>
+</div>
+<div id="queryBox" hidden><label for="query">سؤالك</label><textarea id="query" maxlength="800" dir="auto" placeholder="مثلًا، ما الفرق بين التبخر والتكاثف؟"></textarea></div>
+<div id="localControls" hidden>
+<label><input id="model" type="checkbox"> استخدام النموذج المحلي</label>
+<label><input id="ocr" type="checkbox"> قراءة الصفحات المصوّرة (OCR)</label>
+</div>
+<button id="run" class="primary"><svg><use href="#spark"/></svg><span id="action">إعداد المراجعة</span></button>
+<div role="alert" id="error" hidden></div>
 </section>
-<section class="panel output">
-<div class="heading"><div><small id="mode">مثال تفاعلي</small><h2 id="lesson">دورة الماء</h2></div><button id="download">تنزيل الملخص والتمارين</button></div>
-<div id="tabs" role="group" aria-label="محتوى المراجعة">
-<button data-kind="summary" aria-pressed="true">الملخص</button>
-<button data-kind="flashcards">البطاقات</button>
-<button data-kind="quiz">الاختبار</button>
-<button data-kind="glossary">المصطلحات</button>
+<section class="panel output" aria-label="نتائج الدراسة">
+<div class="hero">
+<span id="mode">مثال تفاعلي</span>
+<h2 id="lesson">دورة الماء</h2>
+<div class="meta" id="stats"></div>
+</div>
+<div id="tabs" role="group" aria-label="أدوات المراجعة">
+<button data-kind="summary" aria-pressed="true"><svg><use href="#list"/></svg>الملخّص</button>
+<button data-kind="flashcards"><svg><use href="#card"/></svg>البطاقات</button>
+<button data-kind="quiz"><svg><use href="#check"/></svg>الاختبار</button>
+<button data-kind="glossary"><svg><use href="#book"/></svg>المصطلحات</button>
+</div>
+<div class="inner">
+<div class="line resultTitle"><h3 id="heading">النقاط الرئيسية</h3>
+<div id="exports"><button id="copyBtn" class="square" title="نسخ النص" aria-label="نسخ النص"><svg><use href="#copy"/></svg></button>
+<button id="download" aria-expanded="false"><svg><use href="#downloadGlyph"/></svg>تصدير<svg class="chevron"><use href="#down"/></svg></button>
+<div id="menu" hidden><button data-save="md">Markdown</button><button data-save="json">JSON</button><button data-save="csv">Anki CSV</button><button data-save="print">طباعة / PDF</button></div>
+</div>
 </div>
 <div id="content" aria-live="polite"></div>
-<p id="notes"></p>
+<div id="notes" hidden></div>
+</div>
 </section>
 </div>
-<footer>راجع الإجابات مع المصدر قبل اعتمادها. تُحذف نسخة الملف المؤقتة بعد المعالجة.</footer>
-</main></body></html>
+<footer><span id="footnote">تُعالج الملفات داخل المتصفح دون رفعها إلى خادم.</span><a href="https://github.com/kkkik/Mudhakir" target="_blank" rel="noopener noreferrer">GitHub</a></footer>
+</main>
+<dialog id="sourceDialog"><div class="line"><h3 id="origin"></h3><button id="close" aria-label="إغلاق">×</button></div><p id="quote" dir="auto"></p></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

@@ -67,3 +67,15 @@ def test_ask_command():
     )
     assert result.exit_code == 0
     assert json.loads(result.stdout)["citations"][0]["file"] == "water.md"
+
+
+def test_local_web_round_trip():
+    from mudhakir.server import analyze, answer
+
+    raw = analyze(
+        Path("examples/sample_ar.pdf").read_bytes(), {"ext": "pdf", "read": "1"}, Settings()
+    )
+    query = {"question": "ما هو الهطول؟", **json.loads(raw)}
+    result = json.loads(answer(json.dumps(query).encode(), Settings()))
+    assert "السحب" in result["answer"]
+    assert result["citations"][0]["source"]["page"] == 1

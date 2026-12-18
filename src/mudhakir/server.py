@@ -11,12 +11,18 @@ from urllib.parse import parse_qs, urlsplit
 from mudhakir.config import Settings, load
 from mudhakir.errors import StudyError
 from mudhakir.export.markdown import render
-from mudhakir.tasks.run import study
+from mudhakir.tasks.ask import OllamaEmbeddings, Query, ask
+from mudhakir.tasks.run import read_parts, study
 
 STUDY_LOCK = Lock()
 ASSETS = {
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/": ("index.html", "text/html"),
+    "/study.js": ("study.js", "text/javascript"),
+    "/landscape.svg": ("landscape.svg", "image/svg+xml"),
+    "/regular.woff2": ("regular.woff2", "font/woff2"),
+    "/bold.woff2": ("bold.woff2", "font/woff2"),
+    "/OFL.txt": ("OFL.txt", "text/plain"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
     "/example.md": ("example.md", "text/plain"),
@@ -35,18 +41,41 @@ def analyze(body: bytes, options: dict[str, str], cfg: Settings) -> bytes:
     with TemporaryDirectory(prefix="mudhakir-") as folder:
         path = Path(folder) / ("input." + ext)
         path.write_bytes(body)
+        parts = read_parts(path, cfg)
+        passages = [
+            {
+                "file": path.name,
+                "text": part.original,
+                "source": {
+                    "heading": part.heading,
+                    "chunk": part.id,
+                    "page": part.page if ext == "pdf" else None,
+                },
+            }
+            for part in parts
+        ]
+        if options.get("read") == "1":
+            return json.dumps({"passages": passages}, ensure_ascii=False).encode()
         doc = study(
             path,
             cfg,
             "all",
             count=int(options.get("count", "5")),
+            parts=parts,
             style=options.get("style", "medium"),
             warn=warnings.append,
             offline=options.get("model") != "1",
         )
     return json.dumps(
-        {"study": doc.model_dump(), "md": render(doc), "warnings": warnings}, ensure_ascii=False
+        {"passages": passages, "study": doc.model_dump(), "md": render(doc), "warnings": warnings},
+        ensure_ascii=False,
     ).encode()
+
+
+def answer(raw: bytes, cfg: Settings) -> bytes:
+    request = Query.model_validate_json(raw)
+    embedder = OllamaEmbeddings(cfg, cfg.embed_model) if cfg.embed_model else None
+    return ask(request, cfg, embedder=embedder, warn=lambda _: None).model_dump_json().encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,7 +101,10 @@ class Handler(BaseHTTPRequestHandler):
         route = ASSETS.get(self.path)
         if route:
             name, mime = route
-            self.send(200, files("mudhakir").joinpath("web", name).read_bytes(), mime)
+            data = files("mudhakir").joinpath("web", name).read_bytes()
+            if name == "index.html":
+                data = data.replace(b'data-mode="static"', b'data-mode="local"')
+            self.send(200, data, mime)
         else:
             self.send(404, "غير موجود / Not found".encode())
 
@@ -80,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         origin = f"127.0.0.1:{self.connection.getsockname()[1]}"
         if (
-            url.path != "/study"
+            url.path not in ("/study", "/ask")
             or self.headers.get("Host") != origin
             or self.headers.get("Origin") != "http://" + origin
             or self.headers.get("X-Mudhakir") != "study"
@@ -97,7 +129,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(409, "انتظر اكتمال المعالجة / Busy".encode())
                 return
             try:
-                result = analyze(self.rfile.read(n), options, cfg)
+                raw = self.rfile.read(n)
+                result = answer(raw, cfg) if url.path == "/ask" else analyze(raw, options, cfg)
             finally:
                 STUDY_LOCK.release()
         except StudyError as exc:
