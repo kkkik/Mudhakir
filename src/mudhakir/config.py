@@ -11,10 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from mudhakir.errors import StudyError
 
+GROQ_URL = "https://api.groq.com/openai/v1"
+GROQ_MODEL = "openai/gpt-oss-20b"
+
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    provider: Literal["ollama", "openai", "anthropic", "mock"] = "ollama"
+    provider: Literal["ollama", "openai", "anthropic", "groq", "mock"] = "ollama"
     model: str = Field("qwen2.5:3b", min_length=1)
     base_url: str = ""
     allow_remote: bool = False
@@ -38,6 +41,7 @@ class Settings(BaseModel):
                 "openai": "https://api.openai.com/v1",
                 "anthropic": "https://api.anthropic.com/v1",
                 "mock": "http://localhost",
+                "groq": GROQ_URL,
             }[self.provider]
         )
 
@@ -50,6 +54,11 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def valid(self) -> Settings:
+        if self.provider == "groq":
+            if self.endpoint != GROQ_URL:
+                raise ValueError("عنوان Groq ثابت / Groq endpoint is fixed")
+            if "model" not in self.model_fields_set:
+                self.model = GROQ_MODEL
         parts = urlsplit(self.endpoint)
         if (
             parts.scheme not in ("https", "http")

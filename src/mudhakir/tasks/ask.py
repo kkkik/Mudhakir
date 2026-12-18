@@ -184,8 +184,10 @@ def ask(
     model: LLMProvider | None = None,
     warn: Callable[[str], None] = print,
 ) -> Answer:
-    if request.generate and cfg.remote:
-        raise StudyError("الإجابة من المستندات محلية فقط / Local generation only")
+    if request.generate and cfg.remote and not (cfg.provider == "groq" and cfg.allow_remote):
+        raise StudyError(
+            "يلزم السماح الصريح لـ Groq أو استخدام نموذج محلي / Use local generation or explicitly allow Groq"
+        )
     hits = rank(request, embedder)
     empty = Answer(
         answer={

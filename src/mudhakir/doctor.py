@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -29,6 +30,11 @@ def diagnostics(cfg: Settings) -> list[tuple[str, bool, str]]:
         pass
     model = cfg.model if cfg.provider == "ollama" else "qwen2.5:3b"
     return [
+        (
+            "Groq (optional)",
+            bool(os.environ.get("GROQ_API_KEY", "").strip()),
+            "اختياري / Set GROQ_API_KEY",
+        ),
         ("Python ≥ 3.11", sys.version_info >= (3, 11), "حدّث بايثون / Upgrade Python"),
         ("Tesseract", bool(tess), "ثبّت / Install tesseract-ocr"),
         ("ara", "ara" in langs, "ثبّت / Install tesseract-ocr-ara"),

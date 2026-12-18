@@ -148,14 +148,24 @@ def ask_files(
     limit: int = 3,
     generate: bool = False,
     embed_model: str | None = None,
+    provider: str | None = None,
+    model: str | None = None,
+    allow_remote: bool = False,
     fmt: Annotated[str, typer.Option("--format")] = "md",
     ocr: bool | None = None,
     lang: str | None = None,
 ) -> None:
-    """اسأل عدة ملفات محليًا / Search documents and cite supporting passages."""
+    """اسأل عدة ملفات / Search documents and cite supporting passages."""
     from mudhakir.tasks.ask import OllamaEmbeddings, Query, ask, library
 
-    cfg = load(embed_model=embed_model, ocr=ocr, lang=lang)
+    cfg = load(
+        embed_model=embed_model,
+        ocr=ocr,
+        lang=lang,
+        provider=provider,
+        model=model,
+        allow_remote=allow_remote,
+    )
     if (
         fmt not in {"md", "json"}
         or len(files) > 8

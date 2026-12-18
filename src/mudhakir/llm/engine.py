@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from mudhakir.cache import Cache, fingerprint
 from mudhakir.config import Settings
-from mudhakir.errors import StudyError
+from mudhakir.errors import ProviderFailure, StudyError
 from mudhakir.text.arabic import process
 from mudhakir.text.chunk import Chunk
 
@@ -99,7 +99,7 @@ class Engine:
                     + e["type"]
                     for e in exc.errors(include_input=False, include_url=False)[:4]
                 )
-            except Unavailable:
+            except (ProviderFailure, Unavailable):
                 raise
             except StudyError as exc:
                 self.warn(str(exc))
