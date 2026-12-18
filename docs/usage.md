@@ -1,0 +1,40 @@
+# دليل التشغيل
+
+## خيارات الدراسة
+
+تتشارك أوامر summarize وflashcards وquiz وexport خيارات الاتصال والمعالجة. يأخذ كل أمر مسار ملف، وتؤثر خيارات الأسئلة والملخص في المهمة المعنية فقط.
+
+| الخيار | الاستخدام |
+|---|---|
+| `--count` | من 1 إلى 500، الافتراضي 10 لكل نوع من البطاقات والأسئلة. قد يقل العدد مع تنبيه عند نقص المادة |
+| `--lang` | ar أو en أو fr، والترجمة تحتاج إلى نموذج |
+| `--chunk-size` و`--overlap` | 450 و35 كلمة افتراضيًا، التداخل أصغر من المقطع |
+| `--keep-digits` و`--keep-marks` | استعادة رسم الأعداد والتشكيل غير الملتبس |
+| `--max-mb` | 25 ميبيبايت افتراضيًا |
+| `--out` | مجلد الإخراج. تُستبدل نتيجة الأمر السابقة بنفس الاسم |
+| `--no-cache` | تخطّي قراءة ذاكرة النتائج والكتابة فيها. لحذفها أغلق البرنامج ثم احذف `~/.cache/mudhakir/results.db` |
+
+يولّد export جميع المهام. عند اختيار anki أو csv يصدّر بطاقات فقط. يستورد Anki الملف بترميز UTF-8 بفاصل الفاصلة دون عنوان. الحقل الأول هو السؤال والثاني الجواب ومرجعه. يمثل correct في JSON فهرسًا يبدأ بصفر.
+
+## الإعدادات
+
+الأولوية للخيارات ثم البيئة ثم `~/.config/mudhakir/config.toml` ثم القيم المدمجة. استبدل الشرطة بشرطة سفلية في الملف، وأضف بادئة MUDHAKIR_ وأحرفًا كبيرة للبيئة مثل MUDHAKIR_CHUNK_SIZE. الخيارات المحفوظة هي provider وmodel وbase_url وlang وallow_remote وcache وkeep_digits وkeep_marks وchunk_size وoverlap وmax_mb.
+
+```sh
+mudhakir config set overlap 20
+mudhakir summarize examples/water.md --provider openai --base-url http://127.0.0.1:1234/v1 --model local-model
+mudhakir summarize examples/water.md --provider openai --base-url http://localhost:8000/v1 --model local-model
+```
+
+استبدل local-model بمعرّف النموذج الفعلي في LM Studio أو vLLM. يلزم دعم JSON Schema. للاتصال الخارجي اختر `--provider openai` أو `--provider anthropic` وحدّد النموذج وأضف `--allow-remote` فقط إن وافقت على إرسال النص. استخدم OPENAI_API_KEY أو ANTHROPIC_API_KEY للخوادم الرسمية، وMUDHAKIR_API_KEY للعناوين المخصّصة. لا تحفظ المفاتيح داخل TOML. استخدم خادمًا محليًا تثق بأنه لا يمرّر البيانات خارجيًا.
+
+## Docker
+
+```sh
+docker compose build
+docker compose run --rm study summarize sample_ar.pdf --offline
+docker compose --profile llm up -d ollama
+docker compose exec ollama ollama pull qwen2.5:3b
+```
+
+حاوية study معزولة عن الشبكة وتقرأ examples فقط. خدمة Ollama الاختيارية متاحة للأداة المثبتة على المضيف عبر localhost. قد يلزم تعديل صلاحيات مجلد الإخراج عند ربط مجلدات أخرى.
