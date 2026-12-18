@@ -1,14 +1,17 @@
 """Single-user loopback UI. All uploads are temporary and local."""
 
 import json
+import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
+from io import BufferedIOBase, BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
-from mudhakir.config import Settings, load
+from mudhakir.config import GROQ_MODEL, Settings, load
 from mudhakir.errors import StudyError
 from mudhakir.export.markdown import render
 from mudhakir.tasks.ask import OllamaEmbeddings, Query, ask
@@ -30,19 +33,70 @@ ASSETS = {
 EXTENSIONS = {"pdf", "txt", "md", "docx", "wav", "mp3", "flac", "m4a", "ogg", "webm"}
 
 
+def web_settings(cfg: Settings, options: dict[str, str]) -> Settings:
+    updates: dict[str, object] = {
+        "cache": False,
+        "allow_remote": False,
+        "ocr": options.get("ocr") == "1",
+    }
+    if options.get("groq") == "1":
+        if options.get("consent") != "1":
+            raise StudyError("يلزم إذن صريح لمشاركة النص مع Groq / Consent required")
+        model = options.get("groq_model") or (cfg.model if cfg.provider == "groq" else GROQ_MODEL)
+        if not re.fullmatch(r"[a-zA-Z0-9._:/-]{1,128}", model):
+            raise StudyError("معرّف النموذج غير صالح / Invalid Groq model ID")
+        updates.update(provider="groq", model=model, base_url="", allow_remote=True)
+    elif options.get("model") == "1" and cfg.remote:
+        raise StudyError("المزوّد الحالي خارجي، اختر نموذجًا محليًا / Local model required")
+    return cfg.model_copy(update=updates)
+
+
 def analyze(body: bytes, options: dict[str, str], cfg: Settings) -> bytes:
+    return analyze_stream(BytesIO(body), len(body), options, cfg)
+
+
+def analyze_stream(
+    stream: BufferedIOBase, size: int, options: dict[str, str], cfg: Settings
+) -> bytes:
     ext = options.get("ext", "")
-    if ext not in EXTENSIONS or not body or len(body) > cfg.max_mb * 1024**2:
+    if ext not in EXTENSIONS or not 0 < size <= cfg.file_limit(ext) * 1024**2:
         raise StudyError("تحقق من الصيغة والحجم / Invalid file type or size")
-    cfg = cfg.model_copy(
-        update={"cache": False, "allow_remote": False, "ocr": options.get("ocr") == "1"}
-    )
+    cfg = web_settings(cfg, options)
     warnings: list[str] = []
     with TemporaryDirectory(prefix="mudhakir-") as folder:
         path = Path(folder) / ("input." + ext)
-        path.write_bytes(body)
-        parts = read_parts(path, cfg)
-        passages = [
+        with path.open("wb") as target:
+            while size:
+                block = stream.read(min(size, 1024**2))
+                if not block:
+                    raise StudyError("انقطع رفع الملف / Incomplete file")
+                target.write(block)
+                size -= len(block)
+        parts = read_parts(path, cfg, options.get("pages", ""))
+        result: dict[str, object] = {}
+        if options.get("read") != "1":
+            result["total"] = len(parts)
+            doc = study(
+                path,
+                cfg,
+                "summary" if options.get("summary") == "1" else "all",
+                count=int(options.get("count", "5")),
+                parts=parts,
+                style=options.get("style", "medium"),
+                difficulty=options.get("difficulty", "medium"),
+                focus=options.get("focus", ""),
+                max_points=int(options["points"]) if options.get("points") else None,
+                warn=warnings.append,
+                offline=options.get("model") != "1" and options.get("groq") != "1",
+            )
+            cited = {
+                entry.source.chunk
+                for group in (doc.summary, doc.flashcards, doc.quiz, doc.glossary)
+                for entry in group
+            }
+            parts = [p for p in parts if p.id in cited]
+            result.update(study=doc.model_dump(), md=render(doc), warnings=warnings)
+        result["passages"] = [
             {
                 "file": path.name,
                 "text": part.original,
@@ -54,27 +108,13 @@ def analyze(body: bytes, options: dict[str, str], cfg: Settings) -> bytes:
             }
             for part in parts
         ]
-        if options.get("read") == "1":
-            return json.dumps({"passages": passages}, ensure_ascii=False).encode()
-        doc = study(
-            path,
-            cfg,
-            "all",
-            count=int(options.get("count", "5")),
-            parts=parts,
-            style=options.get("style", "medium"),
-            warn=warnings.append,
-            offline=options.get("model") != "1",
-        )
-    return json.dumps(
-        {"passages": passages, "study": doc.model_dump(), "md": render(doc), "warnings": warnings},
-        ensure_ascii=False,
-    ).encode()
+    return json.dumps(result, ensure_ascii=False).encode()
 
 
-def answer(raw: bytes, cfg: Settings) -> bytes:
+def answer(raw: bytes, cfg: Settings, options: dict[str, str] | None = None) -> bytes:
     request = Query.model_validate_json(raw)
     embedder = OllamaEmbeddings(cfg, cfg.embed_model) if cfg.embed_model else None
+    cfg = web_settings(cfg, options or {})
     return ask(request, cfg, embedder=embedder, warn=lambda _: None).model_dump_json().encode()
 
 
@@ -104,6 +144,8 @@ class Handler(BaseHTTPRequestHandler):
             data = files("mudhakir").joinpath("web", name).read_bytes()
             if name == "index.html":
                 data = data.replace(b'data-mode="static"', b'data-mode="local"')
+                if os.environ.get("GROQ_API_KEY", "").strip():
+                    data = data.replace(b'data-groq="off"', b'data-groq="ready"')
             self.send(200, data, mime)
         else:
             self.send(404, "غير موجود / Not found".encode())
@@ -122,15 +164,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             cfg = load()
             n = int(self.headers.get("Content-Length", "0"))
-            if not 0 < n <= cfg.max_mb * 1024**2:
+            if url.path == "/ask" and not 0 < n <= cfg.max_mb * 1024**2:
                 raise StudyError("حجم الملف غير مسموح / Invalid upload size")
             options = {k: v[0] for k, v in parse_qs(url.query).items()}
             if not STUDY_LOCK.acquire(blocking=False):
                 self.send(409, "انتظر اكتمال المعالجة / Busy".encode())
                 return
             try:
-                raw = self.rfile.read(n)
-                result = answer(raw, cfg) if url.path == "/ask" else analyze(raw, options, cfg)
+                result = (
+                    answer(self.rfile.read(n), cfg, options)
+                    if url.path == "/ask"
+                    else analyze_stream(self.rfile, n, options, cfg)
+                )
             finally:
                 STUDY_LOCK.release()
         except StudyError as exc:
