@@ -9,3 +9,5 @@
 | [geometry.md](geometry.md) | العلاقات الهندسية |
 | [grammar.md](grammar.md) | تحديد المبتدأ والخبر |
 | [history.md](history.md) | نقد المصادر |
+
+[scan_ar.pdf](scan_ar.pdf) صفحة مصوّرة اصطناعية للتعرّف الضوئي، كتبناها للمشروع بترخيص MIT وطُبعت بخط Noto Naskh Arabic. لا يحتوي الملف على طبقة نص.

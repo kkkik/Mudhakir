@@ -1,0 +1,36 @@
+# الوسائط والواجهة
+
+## تثبيت اختياري
+
+```sh
+pip install -e '.[full]'
+```
+
+يمكن اختيار `.[ocr]` أو `.[audio]` أو `.[pdf]` منفردة. يتطلب OCR تثبيت Tesseract وحزمة العربية وPoppler. يتطلب PDF مكتبات Pango وخطًا عربيًا محليًا. على Debian أو Ubuntu يمكن تثبيتها كما يلي.
+
+```sh
+sudo apt install tesseract-ocr tesseract-ocr-ara poppler-utils fonts-noto-core libpango-1.0-0 libpangoft2-1.0-0
+mudhakir doctor
+mudhakir summarize examples/scan_ar.pdf --ocr --offline
+mudhakir export examples/water.md --offline --format pdf --out out
+mudhakir export examples/water.md --offline --format docx --out out
+```
+
+يُشغَّل OCR للعربية فقط على صفحات PDF الخالية من النص مع `--ocr`. يتجاهل الصور داخل صفحة لها طبقة نصية. راجع الأرقام والمصطلحات من الصورة قبل المذاكرة. يمكن توليد DOCX بالتثبيت الأساسي. يذهب الإخراج الثنائي إلى out افتراضيًا.
+
+## تفريغ تسجيل محلي
+
+نزّل بنفسك نموذجًا متعدد اللغات متوافقًا مع faster-whisper، مثل [tiny للتجربة](https://huggingface.co/Systran/faster-whisper-tiny/tree/main). راجع رخصة النموذج. ضع ملفات model.bin وconfig.json وtokenizer.json وvocabulary.txt في مجلد واحد. يدعم القارئ WAV وMP3 وM4A وFLAC وOGG وWebM. يحدد lang لغة التسجيل والمخرجات.
+
+```sh
+mudhakir summarize lecture.mp3 --whisper-model ./models/whisper --lang ar --offline
+mudhakir config set whisper_model /absolute/path/to/models/whisper
+```
+
+تتبع المراجع ترتيب المقاطع المنطوقة. لا يجلب البرنامج نموذجًا ناقصًا تلقائيًا. تفريغ tiny مناسب لاختبار التشغيل، وقد تتغيّر المصطلحات والتواريخ في التفريغ. راجع التسجيل أو اختر نموذجًا أكبر.
+
+## مراجعة تفاعلية
+
+شغّل `mudhakir web --port 8765` وافتح العنوان الذي يطبعه الأمر على الجهاز ذاته. افتح المثال أو اختر ملفًا أو الصق نصًا وأعدّ المراجعة. اختر بطاقة لإظهار جوابها، أو أجب عن سؤال لقراءة تفسيره. يصدّر زر التنزيل ملف Markdown. تتطلب التسجيلات ضبط whisper_model قبل التشغيل.
+
+تتقيّد الواجهة بعنوان 127.0.0.1 وتقبل عمليات المعالجة من نفس الأصل فقط. تبقى الملفات مؤقتًا إلى انتهاء العملية، دون ذاكرة نتائج دائمة. يظل خيار النماذج الخارجية معطلًا في الويب. أوقف الخادم عبر Ctrl+C. على الهاتف يلزم تشغيل الخادم على الهاتف نفسه، ولم نفتح منفذًا عامًا لمستنداتك.
