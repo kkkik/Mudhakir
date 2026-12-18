@@ -1,41 +1,60 @@
-# Mudhakir | مُذاكِر
+# Mudhakir · مُذاكِر
 
-Build study notes, flashcards and multiple-choice quizzes from Arabic documents. Each item links to its page or chunk. [العربية](README.md)
+Study Arabic documents with summaries, flashcards, quizzes and answers linked to the original passages.
 
-![Offline Arabic summary of the water cycle](docs/web.png)
+**[Download the static web app](https://raw.githubusercontent.com/kkkik/Mudhakir/main/downloads/mudhakir-web.zip)** · [العربية](README.md) · [License](LICENSE)
 
-From the project root, use Python 3.11+.
+![Multi-document search with a cited Arabic answer](docs/ask.png)
+
+## Run locally
+
+From the project root with Python 3.11+ run the following commands, then open [the local workspace](http://127.0.0.1:8765).
 
 ```sh
 pip install -e .
-```
-
-```sh
-mudhakir summarize examples/sample_ar.pdf --offline
-mudhakir flashcards examples/water.md --offline --count 3 --format anki --out out
-mudhakir quiz examples/sample_ar.pdf --count 3 --difficulty medium
-mudhakir export examples/water.md --format json --out out
-mudhakir config set provider ollama
-mudhakir glossary examples/water.md
-mudhakir doctor
 mudhakir web
 ```
 
-The default engine uses local Ollama with `qwen2.5:3b`. Run `ollama pull qwen2.5:3b` if desired. When the local server is unreachable, Mudhakir extracts sentences and cloze exercises. Use `--offline` to skip inference entirely. Extraction preserves the source language. Models can answer in Arabic, English or French via `--lang ar|en|fr`.
+```sh
+mudhakir ask "ما هو التبخر؟" examples/geometry.md examples/sample_ar.pdf
+mudhakir summarize examples/sample_ar.pdf --offline
+mudhakir flashcards examples/water.md --offline --count 4 --format anki --out out
+mudhakir quiz examples/water.md --offline --count 3
+mudhakir glossary examples/water.md
+mudhakir doctor
+```
 
-Inputs include text PDFs, TXT, Markdown and DOCX. Choose `--style short|medium|detailed` and `--format md|json|anki`. Anki CSV contains a front and back, including the citation. Review generated answers before relying on them.
+## Host the TypeScript app
 
-Remote requests require explicit consent. Model results are cached locally in plaintext unless you use `--no-cache`. See [security](SECURITY.md), [contributing](CONTRIBUTING.md) and [license](LICENSE).
+Unzip the web download into the web root or a subdirectory on a static HTTPS host. Serve `.mjs` as JavaScript. Opening via `file://` does not work. Browser processing supports text PDFs, DOCX, TXT and Markdown without uploading files. The web archive includes all scripts and fonts. To rebuild, use Node.js 24 and run `npm ci --ignore-scripts` followed by `npm run build`. Deploy the contents of `dist/site/`.
 
-## Optional features
+## Local inference
 
-Start the local interface with `mudhakir web` and open `http://127.0.0.1:8765`. The browser sends files only to your loopback process. The UI disables remote models and persistent caching.
+The default study provider uses local Ollama. Without a running server, offline extraction preserves the source language. The `ask` command retrieves passages without inference unless you add `--generate`. An optional locally installed Ollama embedding model can be selected via `--embed-model`. The web UI and question answering reject remote inference.
 
-Install `pip install -e '.[full]'` for OCR, audio and PDF export. For OCR, install Tesseract, Arabic language data and Poppler. PDF export requires Pango and an Arabic font such as Noto Naskh Arabic. Audio requires a local CTranslate2 Whisper model, including its tokenizer. No weights are fetched at runtime.
+Install `pip install -e '.[full]'` for OCR, local Whisper audio and PDF export. OCR requires Tesseract, Arabic language data and Poppler. PDF export needs Pango and an Arabic font. Provide a complete CTranslate2 Whisper model directory locally.
 
 ```sh
 mudhakir summarize examples/scan_ar.pdf --ocr --offline
 mudhakir summarize lecture.mp3 --whisper-model ./models/whisper --offline
-mudhakir export examples/water.md --offline --format pdf --out out
 mudhakir export examples/water.md --offline --format docx --out out
 ```
+
+<details>
+<summary>Exemple de configuration en français</summary>
+
+Placez ces valeurs dans `~/.config/mudhakir/config.toml`. Un modèle local est nécessaire pour traduire un document arabe en français.
+
+```toml
+lang = "fr"
+chunk_size = 320
+overlap = 25
+```
+
+```sh
+mudhakir summarize examples/water.md --style short
+```
+
+</details>
+
+[Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [CI](https://github.com/kkkik/Mudhakir/actions)

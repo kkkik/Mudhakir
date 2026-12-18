@@ -38,3 +38,24 @@ docker compose exec ollama ollama pull qwen2.5:3b
 ```
 
 حاوية study معزولة عن الشبكة وتقرأ examples فقط. خدمة Ollama الاختيارية متاحة للأداة المثبتة على المضيف عبر localhost. قد يلزم تعديل صلاحيات مجلد الإخراج عند ربط مجلدات أخرى.
+
+## سؤال المراجع
+
+```sh
+mudhakir ask "ما هو الهطول؟" examples/sample_ar.pdf examples/geometry.md --limit 2 --format json
+mudhakir ask "ما علاقة القطر بنصف القطر؟" examples/geometry.md --generate
+mudhakir ask "ما مصدر طاقة التبخر؟" examples/water.md --embed-model bge-m3 --generate
+```
+
+يدعم الأمر من ملف واحد إلى ثمانية بأسماء مختلفة. حدّد `--limit` بين 1 و8. الوضع المعتاد يعرض جملة مقتبسة ومكانها. تقارن نسخة Python المصطلحات عبر أوزان TF-IDF، وتبحث النسخة الثابتة في الجمل بالكلمات المشتركة. قد تفوت المرادفات، لذا جرّب كلمات قريبة من صياغة الكتاب.
+
+يتطلّب `--generate` نموذجًا محليًا يعمل بالفعل، ويقتصر سياق الإجابة على المقاطع المختارة. لا يُضمن استناد كل ادعاء إلى النص لمجرد صحة رقم المرجع. يتيح `--embed-model` نموذج تضمين محليًا عبر [واجهة Ollama](https://docs.ollama.com/api/embed). يجب تنزيل أوزانه صراحة قبل الاستخدام مثل `ollama pull bge-m3`. يمكن حفظ اسمه عبر `mudhakir config set embed_model bge-m3` ومسحه عبر `mudhakir config set embed_model ""`. تتأثر به أسئلة الويب المحلي أيضًا. لا تتصل نسخة الاستضافة بخدمة النماذج.
+
+## استيراد البطاقات في Anki
+
+1. نفّذ `mudhakir flashcards examples/water.md --offline --count 4 --format anki --out out`.
+2. من Anki اختر **File → Import** وحدّد `out/water.flashcards.csv`. استخدم ترميز UTF-8 والفاصلة فاصلًا، وعطّل تفسير HTML.
+3. اختر نوع الملاحظة Basic واربط العمود الأول بحقل Front والثاني بحقل Back. أول صف بطاقة فعلية.
+4. في المعاينة تأكّد من ظهور «____ هو تحوّل الماء من الحالة السائلة إلى بخار» في الوجه، و«التبخر» مع مرجعه في الظهر. إن اختل اتجاه السطر العربي فاضبط اتجاه قالب البطاقة إلى `rtl` في التنسيق.
+
+[دليل Anki الرسمي للملفات النصية](https://docs.ankiweb.net/importing/text-files.html)

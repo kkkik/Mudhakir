@@ -1,46 +1,60 @@
-# مُذاكِر
+<p align="center"><img src="src/mudhakir/web/icon.svg" width="68" alt=""></p>
+<h1 align="center">مُذاكِر</h1>
+<p align="center" dir="rtl">حوّل محاضراتك إلى ملخّص وبطاقات واختبار. اسأل عدة مراجع وافتح المقطع الذي استندت إليه الإجابة.</p>
+<p align="center">
+  <a href="https://raw.githubusercontent.com/kkkik/Mudhakir/main/downloads/mudhakir-web.zip"><strong>تنزيل الواجهة الجاهزة</strong></a> ·
+  <a href="docs/deploy.md">دليل النشر</a> ·
+  <a href="README.en.md">English</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-ملخصات وبطاقات وأسئلة من محاضراتك العربية، مع مرجع لكل إجابة. يعمل محليًا على Python 3.11 أو أحدث. [English](README.en.md)
+![مراجعة درس دورة الماء في مُذاكِر مع أرقام المقاطع](docs/web.png)
 
-![مساحة المراجعة وملخص دورة الماء بالعربية](docs/web.png)
+## ابدأ على جهازك
 
-بعد [تنزيل المشروع](https://github.com/kkkik/Mudhakir/archive/refs/heads/main.zip) وفكّه، افتح الطرفية في مجلده وثبّت الحزمة.
+فكّ ضغط [المشروع الكامل](https://github.com/kkkik/Mudhakir/archive/refs/heads/main.zip)، وافتح الطرفية في مجلده. تحتاج إلى Python 3.11 أو أحدث.
 
 ```sh
 pip install -e .
+mudhakir web
 ```
 
-جرّب الملخص ثم أنشئ ثلاث بطاقات في مجلد `out` دون تنزيل نموذج.
+افتح [الواجهة المحلية](http://127.0.0.1:8765). جرّب قلب بطاقة من درس دورة الماء، ثم افتح رقم المقطع لمراجعة النص الأصلي.
+
+## أي نسخة تناسبك؟
+
+| | [واجهة TypeScript الثابتة](https://raw.githubusercontent.com/kkkik/Mudhakir/main/downloads/mudhakir-web.zip) | [تطبيق Python](docs/usage.md) |
+|---|---|---|
+| التشغيل | متصفح حديث على استضافة ثابتة | طرفية أو واجهة على جهازك |
+| المستندات | PDF نصي وDOCX وTXT وMD | نفس الصيغ مع [الصوت والمسح الضوئي](docs/media.md) |
+| سؤال المصادر | البحث بالكلمات وعرض الاقتباس | بحث موزون وتضمينات وتوليد محلي اختياري |
+| التصدير | Markdown وJSON وAnki والطباعة | يضيف DOCX وPDF عبر الطرفية |
+
+**لنشر الواجهة** فكّ ضغط ملف الواجهة وارفع محتوياته بحيث يكون `index.html` في جذر الموقع. تُقرأ المستندات داخل المتصفح دون رفعها إلى الاستضافة. [تفاصيل النشر وإعادة البناء](docs/deploy.md)
+
+## سؤال من ملفين
+
+في نافذة طرفية ثانية من مجلد المشروع، جرّب هذا الأمر دون تشغيل نموذج.
 
 ```sh
-mudhakir summarize examples/sample_ar.pdf --offline
-mudhakir flashcards examples/sample_ar.pdf --offline --count 3 --format anki --out out
+mudhakir ask "ما هو التبخر؟" examples/geometry.md examples/sample_ar.pdf
 ```
 
-## الواجهة المحلية
+> التبخر هو تحوّل الماء من الحالة السائلة إلى بخار.<br>
+> المصدر · `sample_ar.pdf` · الصفحة 1 · المقطع `c0001`
 
-شغّل `mudhakir web` وافتح [127.0.0.1:8765](http://127.0.0.1:8765). اسحب ملفًا أو الصق نصًا، ثم جرّب البطاقات والاختبار. [الوضع الداكن على الهاتف](docs/mobile.png) · [صورة الطرفية](docs/cli.png)
+[معاينة الإجابة ومصدرها](docs/ask.png) · [الوضع الداكن على الهاتف](docs/mobile.png)
 
-## الأوامر
+## أدوات المراجعة
 
 ```sh
-mudhakir summarize examples/sample_ar.pdf --style detailed --lang ar
-mudhakir flashcards examples/water.md --count 5 --format anki
-mudhakir quiz examples/sample_ar.pdf --count 3 --difficulty medium
-mudhakir export examples/water.md --format md --out ./out/
+mudhakir summarize examples/sample_ar.pdf --offline --style detailed
+mudhakir flashcards examples/water.md --offline --count 4 --format anki --out out
+mudhakir quiz examples/water.md --offline --count 3
 mudhakir glossary examples/water.md
-mudhakir export examples/water.md --offline --format docx --out out
-mudhakir config set provider ollama
 mudhakir doctor
 ```
 
-- **المصادر** · PDF نصي وTXT وMD وDOCX. يشير `p.1 · c0002` إلى المقطع الثاني على الصفحة الأولى.
-- **الملخص** · `short` فقرة، `medium` نقاط، `detailed` بحسب العناوين. تتدرج صعوبة الأسئلة من `easy` إلى `medium` و`hard`.
-- **النموذج** · يتصل الأمر افتراضيًا بـ Ollama على جهازك. شغّل `ollama pull qwen2.5:3b` لتحميل النموذج إن أردت. عند غياب الخادم يستخرج البرنامج جملًا وتمارين إكمال من النص. يستغني `--offline` عن الاتصال كليًا.
-- **الحفظ** · اختر `md` أو `json` أو `anki` لملف CSV بعمودين. يعرض الأمر النص في الطرفية ما لم تحدد مجلدًا باستخدام `--out`. راجع الإجابات قبل اعتمادها.
+يعمل `--offline` بالاستخراج من النص. تستخدم أوامر التوليد Ollama المحلي افتراضيًا، وتعود إلى الاستخراج عند غياب الخادم. راجع الإجابات مع مصادرها قبل اعتمادها. [الخصوصية والتخزين](SECURITY.md)
 
-**الصوت والمسح الضوئي** · يدعم الإصدار الكامل تسجيلات محلية وPDF مصوّرًا والتصدير إلى PDF. راجع [التثبيت والمتطلبات](docs/media.md).
-
-**الخصوصية** · تبقى المادة محلية افتراضيًا. لا تستخدم `--allow-remote` مع ملفات خاصة. يحفظ التطبيق نتائج النموذج في ذاكرة محلية غير مشفّرة، ويمكن تعطيلها بـ `--no-cache`.
-
-[الخيارات والمزوّدون](docs/usage.md) · [المعمارية](docs/architecture.md) · [التقييم](docs/evaluation.md) · [المساهمة](CONTRIBUTING.md) · [MIT](LICENSE)
+[دليل الأوامر](docs/usage.md) · [المعمارية](docs/architecture.md) · [التقييم](docs/evaluation.md) · [المساهمة](CONTRIBUTING.md) · [الاختبارات](https://github.com/kkkik/Mudhakir/actions/workflows/ci.yml)
