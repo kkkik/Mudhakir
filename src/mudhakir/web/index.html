@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/icon.svg">
+<title>مُذاكِر · مساحة المراجعة</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 40 40" width="42" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#147665"/><path d="M7 12Q14 10 20 15Q26 10 33 12V28Q26 26 20 30Q14 26 7 28Z" fill="none" stroke="white" stroke-width="2"/><path d="M20 15V30" stroke="white" stroke-width="2"/><path d="M20 3L22 7L26 8L22 10L20 13L18 10L14 8L18 7Z" fill="#f9cd72"/></svg>مُذاكِر</div>
+<div class="row"><span class="local">معالجة محلية</span><button id="theme" aria-label="الوضع الداكن" aria-pressed="false" title="تبديل المظهر">☾</button></div>
+</nav></header>
+<main>
+<section class="intro">
+<div><h1>مساحة المراجعة</h1><p>حوّل محاضرتك إلى ملخص وبطاقات واختبار، على جهازك.</p></div>
+<button id="example" class="plain">استعادة المثال</button>
+</section>
+<div class="grid">
+<section class="panel entry">
+<h2>المادة الدراسية</h2>
+<div class="drop" id="drop">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 15V4m-5 5 5-5 5 5"/></svg>
+<button id="open" class="plain">اختر ملفًا أو اسحبه هنا</button>
+<small dir="ltr">PDF · DOCX · TXT · MD · صوت</small>
+<input id="file" type="file" hidden accept=".pdf,.docx,.txt,.md,.wav,.mp3,.m4a,.ogg,.webm,.flac">
+</div>
+<div class="field"><label for="text" id="name">أو الصق نصًا</label><button id="clear" class="plain">مسح</button></div>
+<textarea id="text" dir="auto" placeholder="اكتب أو الصق المادة هنا…" spellcheck="false"></textarea>
+<div class="settings">
+<label>طول الملخص<select id="style"><option value="short">قصير</option><option value="medium" selected>متوسط</option><option value="detailed">مفصّل</option></select></label>
+<label>عدد البطاقات والأسئلة<input id="count" type="number" min="1" max="500" value="4"></label>
+</div>
+<label class="check"><input id="ocr" type="checkbox">قراءة الصفحات المصوّرة (OCR)</label>
+<label class="check"><input id="model" type="checkbox">استخدام النموذج المحلي</label>
+<button id="run">إعداد المراجعة</button>
+<p role="alert" hidden id="error" dir="auto"></p>
+</section>
+<section class="panel output">
+<div class="heading"><div><small id="mode">مثال تفاعلي</small><h2 id="lesson">دورة الماء</h2></div><button id="download">تنزيل الملخص والتمارين</button></div>
+<div id="tabs" role="group" aria-label="محتوى المراجعة">
+<button data-kind="summary" aria-pressed="true">الملخص</button>
+<button data-kind="flashcards">البطاقات</button>
+<button data-kind="quiz">الاختبار</button>
+<button data-kind="glossary">المصطلحات</button>
+</div>
+<div id="content" aria-live="polite"></div>
+<p id="notes"></p>
+</section>
+</div>
+<footer>راجع الإجابات مع المصدر قبل اعتمادها. تُحذف نسخة الملف المؤقتة بعد المعالجة.</footer>
+</main></body></html>
