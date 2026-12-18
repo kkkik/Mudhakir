@@ -5,3 +5,6 @@
 *.html text eol=lf
 src/mudhakir/web/*.js linguist-generated=true
 downloads/*.zip binary linguist-generated=true
+*.svg text eol=lf
+*.md text eol=lf
+LICENSE text eol=lf

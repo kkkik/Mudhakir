@@ -30,5 +30,6 @@ const content = {};
 for (const file of (await readdir('dist/site')).sort()) {
   content[file] = new Uint8Array(await readFile('dist/site/' + file));
 }
-await writeFile('dist/mudhakir-web.zip', zipSync(content, { mtime: new Date('2025-01-01T00:00:00Z') }));
+// ZIP stores a local wall time without a zone. Use the same fields on every builder.
+await writeFile('dist/mudhakir-web.zip', zipSync(content, { mtime: new Date(2025, 0, 1) }));
 console.log('Static site ready in dist/site and dist/mudhakir-web.zip');

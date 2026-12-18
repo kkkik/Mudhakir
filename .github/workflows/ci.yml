@@ -36,6 +36,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit
       - run: npm run build
+        env: {TZ: Asia/Baghdad}
       - run: npm test && npm run smoke
       - name: Check shipped JS, fonts and static archive
         run: |
