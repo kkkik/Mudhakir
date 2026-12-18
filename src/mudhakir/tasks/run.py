@@ -17,6 +17,7 @@ from mudhakir.text.normalize import normalize
 
 from .flashcards import cloze
 from .glossary import terms
+from .outline import LIMITS, focused, normalized_pdf, representative
 from .quiz import multiple_choice
 from .summarize import extractive
 
@@ -35,7 +36,13 @@ def _shown(value: Any, part: Chunk, cfg: Settings) -> Any:
     return value
 
 
-def read_parts(path: Path, cfg: Settings) -> list[Chunk]:
+def read_parts(
+    path: Path, cfg: Settings, pages: str = "", progress: Callable[[int, int], None] | None = None
+) -> list[Chunk]:
+    if path.suffix.lower() == ".pdf":
+        return chunks(normalized_pdf(path, cfg, pages, progress), cfg.chunk_size, cfg.overlap)
+    if pages:
+        raise StudyError("تحديد الصفحات متاح لـ PDF فقط / Page selection requires PDF")
     return chunks(
         normalize(
             extract(path, cfg.max_mb, ocr=cfg.ocr, whisper_model=cfg.whisper_model, lang=cfg.lang)
@@ -57,16 +64,24 @@ def study(
     model: LLMProvider | None = None,
     offline: bool = False,
     parts: list[Chunk] | None = None,
+    pages: str = "",
+    max_points: int | None = None,
+    focus: str = "",
+    progress: Callable[[int, int], None] | None = None,
 ) -> Study:
     if (
         task not in ("summary", "flashcards", "quiz", "all", "glossary")
         or style not in ("short", "medium", "detailed")
         or difficulty not in ("easy", "medium", "hard")
         or not 1 <= count <= 500
+        or (max_points is not None and not 0 <= max_points <= 2000)
+        or len(focus) > 160
     ):
         raise StudyError("خيارات المهمة غير صالحة / Invalid task options")
     if parts is None:
-        parts = read_parts(path, cfg)
+        parts = read_parts(path, cfg, pages, progress)
+    parts = focused(parts, focus)
+    budget = LIMITS[style] if max_points is None else max_points
     engine = None
     if task != "glossary" and not offline and (model is not None or cfg.provider != "mock"):
         engine = Engine(cfg, model or provider(cfg, warn), Cache() if cfg.cache else None, warn)
@@ -90,7 +105,20 @@ def study(
     for kind in tasks:
         template = _template(kind)
         seen: set[str] = set()
-        for index, part in enumerate(parts):
+        batch = representative(parts, budget if kind == "summary" else count)
+        if kind == "summary" and len(batch) < len(parts):
+            warn(
+                f"ملخّص انتقائي من {len(batch)}/{len(parts)} مقطعًا. للتوسّع استخدم --max-points 0 / Sampled outline, use --max-points 0 for all chunks"
+            )
+        if (
+            kind == "summary"
+            and budget
+            and len(parts) * {"short": 1, "medium": 3, "detailed": 6}[style] > budget
+        ):
+            per_chunk = max(1, budget // len(batch))
+        else:
+            per_chunk = {"short": 1, "medium": 3, "detailed": 6}[style]
+        for index, part in enumerate(batch):
             source = Source(
                 chunk=part.id,
                 page=part.page if path.suffix.lower() == ".pdf" else None,
@@ -99,12 +127,13 @@ def study(
             left = count - len(seen)
             if kind != "summary" and left <= 0:
                 break
-            quota = (left + len(parts) - index - 1) // (len(parts) - index)
+            quota = (left + len(batch) - index - 1) // (len(batch) - index)
             response: Summary | Cards | Quiz | None = None
             if engine:
                 try:
                     if kind == "summary":
-                        response = engine.run(part, kind, template, {"style": style}, Summary)
+                        level = "short" if per_chunk == 1 else style
+                        response = engine.run(part, kind, template, {"style": level}, Summary)
                     elif kind == "flashcards":
                         response = engine.run(part, kind, template, {"count": quota}, Cards)
                     else:
@@ -122,7 +151,7 @@ def study(
                     continue
             if not engine:
                 if kind == "summary":
-                    response = extractive(part.text, style)
+                    response = extractive(part.text, "short" if per_chunk == 1 else style)
                 else:
                     local = cloze(part.text)
                     if not local:
@@ -131,7 +160,11 @@ def study(
                         response = Cards(items=local)
                     else:
                         if not pool:
-                            pool = [c.answer for p in parts for c in cloze(p.text)]
+                            for p in parts:
+                                pool.extend(c.answer for c in cloze(p.text))
+                                if len(pool) > 250:
+                                    break
+                            pool = list(dict.fromkeys(pool))
                         questions = [
                             q
                             for i, c in enumerate(local)
@@ -141,7 +174,7 @@ def study(
                             continue
                         response = Quiz(items=questions)
             if isinstance(response, Summary):
-                for s in response.points[: {"short": 1, "medium": 3, "detailed": 6}[style]]:
+                for s in response.points[:per_chunk]:
                     if compare(s) not in seen:
                         output.summary.append(Note(text=_shown(s, part, cfg), source=source))
                         seen.add(compare(s))
@@ -156,7 +189,7 @@ def study(
                     else:
                         output.quiz.append(MCQ(**fields, source=source))
                     seen.add(key)
-                    if len(seen) >= count:
+                    if len(seen) >= count or (len(batch) < len(parts) and len(seen) >= index + 1):
                         break
         if kind != "summary" and len(seen) < count:
             warn(

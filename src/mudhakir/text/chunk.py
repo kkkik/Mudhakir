@@ -1,4 +1,5 @@
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from mudhakir.errors import StudyError
@@ -18,13 +19,17 @@ class Chunk:
         return process(self.original)
 
 
-def chunks(pages: list[Page], size: int = 450, overlap: int = 35) -> list[Chunk]:
+def chunks(pages: Iterable[Page], size: int = 450, overlap: int = 35) -> list[Chunk]:
     """Bound windows by page and heading, preferring sentence endings."""
     if not 0 <= overlap < size:
         raise StudyError("التداخل أكبر من المسموح / Invalid overlap")
     result: list[Chunk] = []
     heading = ""
+    previous = 0
     for page in pages:
+        if page.number > previous + 1:
+            heading = ""
+        previous = page.number
         body: list[str] = []
 
         def flush(number: int, heading: str, body: list[str]) -> None:
@@ -62,5 +67,5 @@ def chunks(pages: list[Page], size: int = 450, overlap: int = 35) -> list[Chunk]
                 body.append(line)
         flush(page.number, heading, body)
     if not result:
-        raise StudyError("لا يوجد متن للدراسة / No study content")
+        raise StudyError("لا يوجد متن للدراسة، جرّب OCR للصفحات المصوّرة / No study content, try OCR")
     return result

@@ -22,6 +22,7 @@ class Settings(BaseModel):
     base_url: str = ""
     allow_remote: bool = False
     max_mb: int = Field(25, ge=1, le=1024)
+    max_pdf_mb: int = Field(200, ge=1, le=1024)
     chunk_size: int = Field(450, ge=5, le=4000)
     overlap: int = Field(35, ge=0)
     lang: Literal["ar", "en", "fr"] = "ar"
@@ -31,6 +32,11 @@ class Settings(BaseModel):
     keep_digits: bool = False
     keep_marks: bool = False
     cache: bool = True
+
+    def file_limit(self, ext: str) -> int:
+        if ext == "pdf" and "max_mb" not in self.model_fields_set:
+            return self.max_pdf_mb
+        return self.max_mb
 
     @property
     def endpoint(self) -> str:

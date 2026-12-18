@@ -94,6 +94,14 @@ def run(
     chunk_size: int | None = None,
     overlap: int | None = None,
     max_mb: int | None = None,
+    pages: Annotated[str, typer.Option(help="صفحات PDF / Ranges, e.g. 1-8,12,30-")] = "",
+    max_points: Annotated[
+        int | None, typer.Option(help="سقف نقاط الملخص، صفر للكل / Summary budget, 0 = all")
+    ] = None,
+    focus: Annotated[str, typer.Option(help="كلمات التركيز / Filter passages by keywords")] = "",
+    progress: Annotated[
+        bool, typer.Option("--progress", help="تقدّم قراءة PDF / PDF progress on stderr")
+    ] = False,
     ocr: bool | None = None,
     whisper_model: str | None = None,
     keep_digits: bool | None = None,
@@ -121,8 +129,24 @@ def run(
         raise StudyError("تنسيق غير مناسب للمهمة / Invalid format for task")
     if task == "all" and fmt in ("anki", "csv"):
         task = "flashcards"
+
+    def report(done: int, total: int) -> None:
+        if done == 1 or done == total or done % 25 == 0:
+            typer.echo(f"قراءة الصفحات / Reading PDF {done}/{total}", err=True)
+
     doc = study(
-        file, cfg, task, style=style, count=count, difficulty=difficulty, warn=warn, offline=offline
+        file,
+        cfg,
+        task,
+        style=style,
+        count=count,
+        difficulty=difficulty,
+        warn=warn,
+        offline=offline,
+        pages=pages,
+        focus=focus,
+        max_points=max_points,
+        progress=report if progress else None,
     )
     if fmt in ("docx", "pdf"):
         out = out or Path("out")
