@@ -1,0 +1,13 @@
+services:
+  study:
+    build: .
+    network_mode: none
+    volumes:
+      - ./examples:/data:ro
+  ollama:
+    profiles: [llm]
+    image: ollama/ollama:latest
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: ["models:/root/.ollama"]
+volumes:
+  models:
