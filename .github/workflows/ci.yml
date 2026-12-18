@@ -25,3 +25,24 @@ jobs:
         with: {persist-credentials: false}
       - run: docker build -t mudhakir .
       - run: docker run --network none --rm mudhakir --help
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run build
+      - run: npm test && npm run smoke
+      - name: Check shipped JS, fonts and static archive
+        run: |
+          git diff --exit-code -- src/mudhakir/web
+          cmp dist/mudhakir-web.zip downloads/mudhakir-web.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mudhakir-web
+          path: dist/site/
+          if-no-files-found: error
