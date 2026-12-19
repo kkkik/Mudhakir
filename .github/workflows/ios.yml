@@ -1,6 +1,16 @@
 name: iOS Beta
 on:
   workflow_dispatch:
+    inputs:
+      sign:
+        description: 'Sign for registered devices using repository secrets'
+        required: false
+        type: boolean
+        default: false
+      bundle:
+        description: 'Optional bundle ID for a wildcard profile'
+        required: false
+        type: string
   push:
     branches: [main]
     paths: ['ios/**', '.github/workflows/ios.yml', 'examples/water.md']
@@ -37,3 +47,62 @@ jobs:
           name: Simulator
           path: ios/.build/output/*.png
           if-no-files-found: error
+
+  sign:
+    if: github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/main'
+    needs: native
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Sign using a temporary keychain
+        working-directory: ios
+        run: bash ci/sign.sh
+        env:
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_ARCHIVE_PASSWORD: ${{ secrets.IOS_ARCHIVE_PASSWORD }}
+          REQUESTED_ID: ${{ inputs.bundle }}
+          PRIVATE_REPO: ${{ github.event.repository.private }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Mudhakir-Beta-device
+          path: ios/.build/distribution/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-unsigned:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-ios]')
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: Mudhakir-Beta-unsigned
+          path: downloads
+      - uses: actions/download-artifact@v7
+        with:
+          name: Simulator
+          path: docs
+      - name: Publish the unsigned build and two sample screenshots
+        run: |
+          set -euo pipefail
+          ipa=downloads/Mudhakir-Beta-unsigned.ipa
+          unzip -tq "$ipa"
+          unzip -Z1 "$ipa" > "$RUNNER_TEMP/package.txt"
+          if grep -Ei '\.(mobileprovision|p12|p8)$|_CodeSignature/' "$RUNNER_TEMP/package.txt"; then exit 1; fi
+          sha256sum "$ipa" > "$ipa.sha256"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f "$ipa" "$ipa.sha256" docs/iphone-light.png docs/iphone-dark.png
+          git commit -m "build(ios): distribute tested unsigned beta from ${GITHUB_SHA:0:8}"
+          git push origin HEAD:main

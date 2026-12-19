@@ -17,7 +17,7 @@ app="$work/Build/Products/Release-iphoneos/Mudhakir.app"
 test -f "$app/Assets.car"
 test -f "$app/water.md"
 test -x "$app/Mudhakir"
-lipo -verify_arch arm64 "$app/Mudhakir"
+lipo "$app/Mudhakir" -verify_arch arm64
 plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
 if [[ "$variant" == signed ]]; then
     test -f "$app/embedded.mobileprovision"
