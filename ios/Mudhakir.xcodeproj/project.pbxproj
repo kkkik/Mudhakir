@@ -1,0 +1,235 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		AC0000000000000000000000 = {
+			isa = PBXFileReference;
+			path = "App/MudhakirApp.swift";
+			lastKnownFileType = sourcecode.swift;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000001 = {
+			isa = PBXFileReference;
+			path = "App/Practice.swift";
+			lastKnownFileType = sourcecode.swift;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000002 = {
+			isa = PBXFileReference;
+			path = "App/Device.swift";
+			lastKnownFileType = sourcecode.swift;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000003 = {
+			isa = PBXFileReference;
+			path = "Sources/StudyCore/Engine.swift";
+			lastKnownFileType = sourcecode.swift;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000004 = {
+			isa = PBXFileReference;
+			path = "Sources/StudyCore/Groq.swift";
+			lastKnownFileType = sourcecode.swift;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000005 = {
+			isa = PBXFileReference;
+			path = "App/Assets.xcassets";
+			lastKnownFileType = folder.assetcatalog;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000006 = {
+			isa = PBXFileReference;
+			path = "../examples/water.md";
+			lastKnownFileType = net.daringfireball.markdown;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000007 = {
+			isa = PBXFileReference;
+			path = "App/PrivacyInfo.xcprivacy";
+			lastKnownFileType = text.xml;
+			sourceTree = "<group>";
+		};
+		AC0000000000000000000008 = {
+			isa = PBXFileReference;
+			path = "Mudhakir.app";
+			lastKnownFileType = wrapper.application;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AC0000000000000000000009 = {
+			isa = PBXGroup;
+			children = (AC0000000000000000000008, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AC000000000000000000000A = {
+			isa = PBXGroup;
+			children = (AC0000000000000000000000, AC0000000000000000000001, AC0000000000000000000002, AC0000000000000000000003, AC0000000000000000000004, AC0000000000000000000005, AC0000000000000000000006, AC0000000000000000000007, AC0000000000000000000009, );
+			sourceTree = "<group>";
+		};
+		AC000000000000000000000B = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000000;
+		};
+		AC000000000000000000000C = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000001;
+		};
+		AC000000000000000000000D = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000002;
+		};
+		AC000000000000000000000E = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000003;
+		};
+		AC000000000000000000000F = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000004;
+		};
+		AC0000000000000000000010 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AC000000000000000000000B, AC000000000000000000000C, AC000000000000000000000D, AC000000000000000000000E, AC000000000000000000000F, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC0000000000000000000011 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC0000000000000000000012 = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000005;
+		};
+		AC0000000000000000000013 = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000006;
+		};
+		AC0000000000000000000014 = {
+			isa = PBXBuildFile;
+			fileRef = AC0000000000000000000007;
+		};
+		AC0000000000000000000015 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AC0000000000000000000012, AC0000000000000000000013, AC0000000000000000000014, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC0000000000000000000016 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				ENABLE_TESTABILITY = "YES";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = "5.0";
+			};
+		};
+		AC0000000000000000000017 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = "YES";
+				CLANG_ENABLE_OBJC_ARC = "YES";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = "YES";
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				SDKROOT = "iphoneos";
+				SWIFT_COMPILATION_MODE = "wholemodule";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = "5.0";
+			};
+		};
+		AC0000000000000000000018 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AC0000000000000000000016, AC0000000000000000000017, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AC0000000000000000000019 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mudhakir Beta";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.3.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.kkkik.mudhakir.beta";
+				PRODUCT_NAME = "Mudhakir";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+		};
+		AC000000000000000000001A = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
+				CODE_SIGN_STYLE = "Automatic";
+				CURRENT_PROJECT_VERSION = "1";
+				GENERATE_INFOPLIST_FILE = "YES";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mudhakir Beta";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES";
+				INFOPLIST_KEY_UILaunchScreen_Generation = "YES";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = "0.3.0";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.kkkik.mudhakir.beta";
+				PRODUCT_NAME = "Mudhakir";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = "NO";
+				TARGETED_DEVICE_FAMILY = "1";
+			};
+		};
+		AC000000000000000000001B = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AC0000000000000000000019, AC000000000000000000001A, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AC000000000000000000001C = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC000000000000000000001B;
+			buildPhases = (AC0000000000000000000010, AC0000000000000000000011, AC0000000000000000000015, );
+			buildRules = ();
+			dependencies = ();
+			name = Mudhakir;
+			productName = Mudhakir;
+			productReference = AC0000000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+		AC000000000000000000001D = {
+			isa = PBXProject;
+			attributes = {LastSwiftUpdateCheck = 1640; LastUpgradeCheck = 1640;};
+			buildConfigurationList = AC0000000000000000000018;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ar;
+			hasScannedForEncodings = 0;
+			knownRegions = (ar, en, Base,);
+			mainGroup = AC000000000000000000000A;
+			productRefGroup = AC0000000000000000000009;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AC000000000000000000001C, );
+		};
+	};
+	rootObject = AC000000000000000000001D;
+}

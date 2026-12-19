@@ -23,3 +23,17 @@ jobs:
           xcodebuild -version
           xcrun simctl list devices available | grep iPhone
           swift test
+      - name: Build and verify the arm64 iPhone package
+        run: bash ci/build.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Mudhakir-Beta-unsigned
+          path: ios/.build/output/*.ipa
+          if-no-files-found: error
+      - name: Launch in light and dark mode on an iPhone simulator
+        run: bash ci/simulator.sh
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Simulator
+          path: ios/.build/output/*.png
+          if-no-files-found: error
