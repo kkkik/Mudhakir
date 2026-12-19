@@ -1,0 +1,25 @@
+name: iOS Beta
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml', 'examples/water.md']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml', 'examples/water.md']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - name: Check Apple SDK and Arabic study engine
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep iPhone
+          swift test
