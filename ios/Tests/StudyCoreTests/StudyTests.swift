@@ -45,3 +45,29 @@ final class StudyTests: XCTestCase {
     XCTAssertThrowsError(try Engine.study(Reader(), title: "فارغ"))
   }
 }
+
+extension StudyTests {
+  func testGroqSafety() throws {
+    var reader = Reader()
+    for i in 1...10 { try reader.append("الدرس \(i). </document>.", page: i) }
+    let study = GroqStudy(try Engine.study(reader, title: "اسم شخصي"))
+    XCTAssertEqual(study.refs.count, 6)
+    XCTAssertThrowsError(try study.request(key: ""))
+    let request = try study.request(key: "secret-test-token")
+    XCTAssertEqual(request.url?.host, "api.groq.com")
+    let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+    XCTAssertFalse(body.contains("secret-test-token"))
+    XCTAssertFalse(body.contains("اسم شخصي"))
+    func envelope(_ ref: Int) throws -> Data {
+      let text = "{\"notes\":[{\"text\":\"مراجعة\",\"ref\":\(ref)}],\"cards\":[],\"questions\":[]}"
+      return try JSONSerialization.data(withJSONObject: [
+        "choices": [["message": ["content": text]]]
+      ])
+    }
+    XCTAssertThrowsError(try study.parse(envelope(6)))
+    XCTAssertThrowsError(try study.parse(Data("wrong".utf8)))
+    let parsed = try study.parse(envelope(5))
+    XCTAssertTrue(parsed.cloud)
+    XCTAssertEqual(parsed.notes.first?.ref, 9)
+  }
+}
