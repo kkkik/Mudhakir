@@ -11,3 +11,16 @@ htmlcov/
 out/
 node_modules/
 *.tsbuildinfo
+
+# Apple build products, developer state and private signing material
+ios/.build/
+ios/DerivedData/
+ios/.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+*.ipa
+.DS_Store
