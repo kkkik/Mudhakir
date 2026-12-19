@@ -30,7 +30,27 @@ Unzip the web download into the web root or a subdirectory on a static HTTPS hos
 
 ## Local inference
 
-The default study provider uses local Ollama. Without a running server, offline extraction preserves the source language. The `ask` command retrieves passages without inference unless you add `--generate`. An optional locally installed Ollama embedding model can be selected via `--embed-model`. The web UI and question answering reject remote inference.
+The default study provider uses local Ollama. Without a running server, offline extraction preserves the source language. The `ask` command retrieves passages without inference unless you add `--generate`. An optional locally installed Ollama embedding model can be selected via `--embed-model`. The static ZIP never calls a model. The Python UI requires fresh consent for every Groq operation.
+
+### Groq AI
+
+Set `GROQ_API_KEY` in your shell before starting `mudhakir web`. Choose Groq AI in the processing menu. The server holds the key. Only selected text, task instructions and, for questions, the query and retrieved evidence are sent. Charges may apply. See [setup and privacy](docs/groq.md) and [Groq model IDs](https://console.groq.com/docs/models). For an explicit CLI request use the following command.
+
+```sh
+mudhakir summarize examples/sample_ar.pdf --provider groq --allow-remote --max-points 1
+```
+
+### Books and revision
+
+PDFs default to 200 MiB. The browser reads up to 3,000 selected pages per run. Try `--pages '1-30,45,80-'` on a book with at least 80 pages. Short, medium and detailed outlines have budgets of 4, 12 and 60 points. Long outlines sample chunks across the book. Use `--max-points 0` to process every selected chunk. This can be expensive with cloud models. Progress goes to stderr.
+
+```sh
+mudhakir summarize examples/sample_ar.pdf --offline --pages 1 --progress --max-points 0
+```
+
+Search within results, export bookmarks, track cards you know and retry mistakes. Practice state is held in memory until the current study is reset.
+
+### Optional media
 
 Install `pip install -e '.[full]'` for OCR, local Whisper audio and PDF export. OCR requires Tesseract, Arabic language data and Poppler. PDF export needs Pango and an Arabic font. Provide a complete CTranslate2 Whisper model directory locally.
 
