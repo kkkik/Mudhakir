@@ -3,6 +3,7 @@
 <p align="center" dir="rtl">حوّل محاضراتك إلى ملخّص وبطاقات واختبار. اسأل عدة مراجع وافتح المقطع الذي استندت إليه الإجابة.</p>
 <p align="center">
   <a href="https://raw.githubusercontent.com/kkkik/Mudhakir/main/downloads/mudhakir-web.zip"><strong>تنزيل الواجهة الجاهزة</strong></a> ·
+  <a href="docs/ios.md">تطبيق الآيفون</a> ·
   <a href="docs/groq.md">إعداد Groq AI</a> ·
   <a href="docs/deploy.md">دليل النشر</a> ·
   <a href="README.en.md">English</a> ·
@@ -21,6 +22,17 @@ mudhakir web
 ```
 
 افتح [الواجهة المحلية](http://127.0.0.1:8765). جرّب درس دورة الماء. احفظ النقاط المهمة، وحدّد البطاقات التي أتقنتها، ثم أعد الأسئلة التي أخطأت فيها فقط.
+
+## Mudhakir Beta للآيفون
+
+استخدم PDF وملفات النصوص على iOS 17 فأحدث. يمكنك حفظ الدروس على جهازك والتدرّب دون إنترنت، مع خيار تفعيل Groq من المكتبة.
+
+[تنزيل IPA غير موقّع](https://raw.githubusercontent.com/kkkik/Mudhakir/main/downloads/Mudhakir-Beta-unsigned.ipa) · [التوقيع بشهادتك دون Mac](docs/ios.md) · [فحص البناء](https://github.com/kkkik/Mudhakir/actions/workflows/ios.yml)
+
+<p align="center">
+  <img src="docs/iphone-light.png" width="250" alt="تطبيق مُذاكِر على محاكي آيفون">
+  <img src="docs/iphone-dark.png" width="250" alt="تطبيق مُذاكِر بالوضع الداكن">
+</p>
 
 ## أي نسخة تناسبك؟
 

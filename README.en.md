@@ -6,6 +6,10 @@ Study Arabic documents with summaries, flashcards, quizzes and answers linked to
 
 ![Multi-document search with a cited Arabic answer](docs/ask.png)
 
+## Mudhakir Beta for iPhone
+
+The native SwiftUI app runs on iOS 17+. Import text PDFs, Markdown or plain text, study offline, save lessons on device and optionally use Groq. The [unsigned device IPA](https://raw.githubusercontent.com/kkkik/Mudhakir/main/downloads/Mudhakir-Beta-unsigned.ipa) requires compatible signing before installation. [iOS Beta on GitHub Actions](https://github.com/kkkik/Mudhakir/actions/workflows/ios.yml) can build and sign on a hosted Mac for registered devices. See the [iOS guide](docs/ios.md) for setup.
+
 ## Run locally
 
 From the project root with Python 3.11+ run the following commands, then open [the local workspace](http://127.0.0.1:8765).
