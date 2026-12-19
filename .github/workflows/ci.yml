@@ -42,7 +42,7 @@ jobs:
         run: |
           git diff --exit-code -- src/mudhakir/web
           cmp dist/mudhakir-web.zip downloads/mudhakir-web.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: mudhakir-web
           path: dist/site/
